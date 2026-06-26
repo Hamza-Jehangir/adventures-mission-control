@@ -24,6 +24,7 @@ export function AdminRiskEnginePage() {
         <div className="space-y-3">
           {atRisk.map((intern) => {
             const person = peopleRegistry.find((p) => p.id === intern.id)
+            const presentDays = internPresentDays(intern, 10)
             const tasks = internTaskStats(intern.name, adminAllTasks)
             const revisions = adminAllTasks.filter((t) => t.assignee === intern.name && t.status === 'needs_revision').length
             const late = adminAllTasks.filter((t) => t.assignee === intern.name && t.priority === 'high' && t.status === 'not_started').length
@@ -41,9 +42,9 @@ export function AdminRiskEnginePage() {
                     </div>
                     <p className="text-xs text-slate-400 mt-1">{person?.department ?? 'Unassigned'} · {person?.role ?? 'Intern'}</p>
                     <div className="flex flex-wrap gap-3 mt-3">
-                      {rate <= 10 && (
+                      {presentDays <= 1 && (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
-                          <Flag className="w-3 h-3" /> Low attendance ({internPresentDays(intern, 10)}/10 days)
+                          <Flag className="w-3 h-3" /> Low attendance ({presentDays}/10 days)
                         </span>
                       )}
                       {revisions >= 1 && (

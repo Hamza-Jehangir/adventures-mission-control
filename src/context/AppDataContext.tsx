@@ -1,5 +1,5 @@
 import {
-  createContext, useContext, useState, useCallback, useRef, useEffect, useMemo, type ReactNode,
+  createContext, useContext, useState, useCallback, useRef, useMemo, type ReactNode,
 } from 'react'
 import {
   inboxMessages as initialInbox,
@@ -36,6 +36,7 @@ import {
 import type { PersonEntry } from '../data/roles'
 import type { AppRole, InternDepartment } from '../data/roles'
 import { createLedgerEntry, loadLedger, saveLedger, type LedgerEntry } from '../utils/ledger'
+import { useDebouncedSave } from '../utils/useDebouncedSave'
 
 interface MetricsState {
   performanceScore: number
@@ -198,18 +199,17 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const confettiTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const meetingIdRef = useRef(Math.max(0, ...seedMeetings.map((m) => m.id), ...loadAdminMeetings().map((m) => m.id)) + 1)
 
-  useEffect(() => { saveAttendance(attendance) }, [attendance])
-  useEffect(() => { saveDailyProgress(dailyProgress) }, [dailyProgress])
-  useEffect(() => { saveInternRoster(internRoster) }, [internRoster])
-  useEffect(() => { localStorage.setItem(ADMIN_MEETINGS_KEY, JSON.stringify(adminMeetings)) }, [adminMeetings])
-  useEffect(() => { saveAllAdminAttendance(adminAttendanceByEmail) }, [adminAttendanceByEmail])
-  useEffect(() => { localStorage.setItem(ADMIN_PROJECTS_KEY, JSON.stringify(adminProjects)) }, [adminProjects])
-  useEffect(() => { localStorage.setItem(ADMIN_TRAINING_KEY, JSON.stringify(adminTrainingNotes)) }, [adminTrainingNotes])
-  useEffect(() => { localStorage.setItem(ADMIN_CERTS_KEY, JSON.stringify(adminCertificates)) }, [adminCertificates])
-  useEffect(() => { localStorage.setItem(ADMIN_KNOWLEDGE_KEY, JSON.stringify(knowledgeCategories)) }, [knowledgeCategories])
-
-  useEffect(() => { savePeopleRegistry(peopleRegistry) }, [peopleRegistry])
-  useEffect(() => { saveLedger(activityLedger) }, [activityLedger])
+  useDebouncedSave(attendance, saveAttendance)
+  useDebouncedSave(dailyProgress, saveDailyProgress)
+  useDebouncedSave(internRoster, saveInternRoster)
+  useDebouncedSave(adminMeetings, (v) => localStorage.setItem(ADMIN_MEETINGS_KEY, JSON.stringify(v)))
+  useDebouncedSave(adminAttendanceByEmail, saveAllAdminAttendance)
+  useDebouncedSave(adminProjects, (v) => localStorage.setItem(ADMIN_PROJECTS_KEY, JSON.stringify(v)))
+  useDebouncedSave(adminTrainingNotes, (v) => localStorage.setItem(ADMIN_TRAINING_KEY, JSON.stringify(v)))
+  useDebouncedSave(adminCertificates, (v) => localStorage.setItem(ADMIN_CERTS_KEY, JSON.stringify(v)))
+  useDebouncedSave(knowledgeCategories, (v) => localStorage.setItem(ADMIN_KNOWLEDGE_KEY, JSON.stringify(v)))
+  useDebouncedSave(peopleRegistry, savePeopleRegistry)
+  useDebouncedSave(activityLedger, saveLedger)
 
   const appendLedger = useCallback((entry: Omit<LedgerEntry, 'id' | 'timestamp'>) => {
     setActivityLedger((prev) => [createLedgerEntry(entry), ...prev])
@@ -219,18 +219,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const checkedInInternCount = countPresentToday(internRoster)
   const noCheckInsCount = TOTAL_INTERNS - checkedInInternCount
 
-  const unreadTasks = tasks.filter(isTaskUnread).length
-  const tasksCompleted = tasks.filter((t) => t.status === 'approved').length
+  const unreadTasks = useMemo(() => tasks.filter(isTaskUnread).length, [tasks])
+  const tasksCompleted = useMemo(() => tasks.filter((t) => t.status === 'approved').length, [tasks])
   const dailyGoalComplete = dailyProgress.checkedIn && dailyProgress.taskSubmitted
 
-  const metrics: MetricsState = {
+  const metrics: MetricsState = useMemo(() => ({
     performanceScore: 0,
     openTasks: unreadTasks,
     unreadTasks,
     trainingCompleted: 0,
     trainingTotal: 0,
     tasksCompleted,
-  }
+  }), [unreadTasks, tasksCompleted])
 
   const triggerCelebration = useCallback(() => {
     if (celebrationTimer.current) clearTimeout(celebrationTimer.current)

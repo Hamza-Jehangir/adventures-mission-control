@@ -52,7 +52,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!password) return { ok: false as const, error: 'Please enter your password.' }
     if (password.length < 6) return { ok: false as const, error: 'Password must be at least 6 characters.' }
 
-    await new Promise((r) => setTimeout(r, 350))
     setUser({ email: trimmed })
     return { ok: true as const, isAdmin: isAdminEmail(trimmed), email: trimmed }
   }, [])

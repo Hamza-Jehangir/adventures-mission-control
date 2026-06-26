@@ -33,7 +33,7 @@ function NavItem({
       to={to}
       end={end}
       className={({ isActive }) =>
-        `sidebar-nav-item flex items-center gap-3 px-4 py-2.5 text-sm font-medium rounded-r-xl ${
+        `sidebar-nav-item flex items-center gap-3 px-4 py-2.5 text-sm font-medium rounded-r-xl min-w-0 ${
           isActive
             ? 'nav-active'
             : 'text-slate-600 dark:text-slate-400 hover:bg-white/70 dark:hover:bg-white/10 hover:text-slate-800 dark:hover:text-slate-200 border-l-[3px] border-transparent'
@@ -41,7 +41,7 @@ function NavItem({
       }
     >
       <Icon className="w-4 h-4 shrink-0 opacity-80" strokeWidth={1.75} />
-      {label}
+      <span className="truncate">{label}</span>
     </NavLink>
   )
 }
@@ -51,7 +51,7 @@ export function Sidebar() {
   const { signOut } = useAuth()
 
   return (
-    <aside className="dashboard-sidebar w-[240px] shrink-0 flex flex-col h-screen sticky top-0 overflow-hidden">
+    <aside className="dashboard-sidebar w-[240px] shrink-0 flex flex-col h-screen sticky top-0 overflow-hidden overflow-x-hidden">
       <div className="shrink-0 px-5 py-5 border-b border-slate-200/50 dark:border-slate-800/50">
         <Logo />
       </div>
@@ -76,7 +76,7 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="shrink-0 mx-3 mb-4 p-4 rounded-2xl bg-white/90 dark:bg-[#111820]/95 border border-slate-200/70 dark:border-slate-800/70 shadow-xl shadow-slate-900/10 dark:shadow-black/30 backdrop-blur-md">
+      <div className="shrink-0 mx-3 mb-4 p-4 rounded-2xl bg-white/90 dark:bg-[#111820]/95 border border-slate-200/70 dark:border-slate-800/70 shadow-xl shadow-slate-900/10 dark:shadow-black/30">
         <NavLink to="/dashboard/settings" className="flex items-center gap-3 mb-3 group">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-400 to-indigo-500 flex items-center justify-center text-sm font-bold text-white shadow-sm">
             HF

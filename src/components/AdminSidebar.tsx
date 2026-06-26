@@ -48,7 +48,7 @@ function NavItem({
       to={to}
       end={end}
       className={({ isActive }) =>
-        `sidebar-nav-item flex items-center gap-3 px-4 py-2.5 text-sm font-medium rounded-r-xl ${
+        `sidebar-nav-item flex items-center gap-3 px-4 py-2.5 text-sm font-medium rounded-r-xl min-w-0 ${
           isActive
             ? 'nav-active'
             : 'text-slate-600 dark:text-slate-400 hover:bg-white/70 dark:hover:bg-white/10 hover:text-slate-800 dark:hover:text-slate-200 border-l-[3px] border-transparent'
@@ -56,7 +56,7 @@ function NavItem({
       }
     >
       <Icon className="w-4 h-4 shrink-0 opacity-80" strokeWidth={1.75} />
-      {label}
+      <span className="truncate">{label}</span>
     </NavLink>
   )
 }
@@ -82,7 +82,7 @@ export function AdminSidebar() {
   const roleLabel = person?.role ?? 'Super Admin'
 
   return (
-    <aside className="dashboard-sidebar w-[240px] shrink-0 flex flex-col h-screen sticky top-0 overflow-hidden">
+    <aside className="dashboard-sidebar w-[240px] shrink-0 flex flex-col h-screen sticky top-0 overflow-hidden overflow-x-hidden">
       <div className="shrink-0 px-5 py-5 border-b border-slate-200/50 dark:border-slate-800/50">
         <Logo />
       </div>
@@ -95,7 +95,7 @@ export function AdminSidebar() {
         <NavSection title="Insights" items={insightItems} />
       </nav>
 
-      <div className="shrink-0 mx-3 mb-4 p-4 rounded-2xl bg-white/90 dark:bg-[#111820]/95 border border-slate-200/70 dark:border-slate-800/70 shadow-xl shadow-slate-900/10 dark:shadow-black/30 backdrop-blur-md group">
+      <div className="shrink-0 mx-3 mb-4 p-4 rounded-2xl bg-white/90 dark:bg-[#111820]/95 border border-slate-200/70 dark:border-slate-800/70 shadow-xl shadow-slate-900/10 dark:shadow-black/30 group">
         <NavLink
           to="/admin/settings"
           className="flex items-center gap-3 mb-3 rounded-xl -mx-1 px-1 py-0.5 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"

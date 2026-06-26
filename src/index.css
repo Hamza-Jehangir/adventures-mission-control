@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -236,13 +235,20 @@ html.dark .nav-active {
   color: #5eead4;
 }
 
-/* Sidebar nav scroll — visible thin scrollbar */
+/* Sidebar nav scroll — vertical only, visible thin scrollbar */
 .sidebar-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
 }
 .sidebar-scroll::-webkit-scrollbar {
   width: 6px;
+  height: 0;
+}
+.sidebar-scroll::-webkit-scrollbar:horizontal {
+  display: none;
+  height: 0;
 }
 .sidebar-scroll::-webkit-scrollbar-track {
   background: transparent;
@@ -261,7 +267,7 @@ html.dark .sidebar-scroll::-webkit-scrollbar-thumb {
   background: rgba(100, 116, 139, 0.5);
 }
 
-/* Sidebar nav item hover lift */
+/* Sidebar nav item hover lift — translate only (no scale → no horizontal scroll) */
 .sidebar-nav-item {
   transform-origin: left center;
   transition:
@@ -270,9 +276,11 @@ html.dark .sidebar-scroll::-webkit-scrollbar-thumb {
     color 0.2s ease,
     box-shadow 0.2s ease,
     filter 0.2s ease;
+  max-width: 100%;
+  min-width: 0;
 }
 .sidebar-nav-item:not(.nav-active):hover {
-  transform: scale(1.03);
+  transform: translateX(4px);
   filter: brightness(1.06);
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
 }

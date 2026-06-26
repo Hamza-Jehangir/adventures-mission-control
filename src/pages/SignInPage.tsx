@@ -3,10 +3,9 @@ import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react'
 import { Logo } from '../components/Logo'
 import { useAuth } from '../context/AuthContext'
-import { isAdminEmail } from '../data/adminConfig'
 
 export function SignInPage() {
-  const { signIn, isAuthenticated, isAdmin } = useAuth()
+  const { signIn, isAuthenticated, isAdmin, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const fromState = (location.state as { from?: string } | null)?.from
@@ -19,11 +18,10 @@ export function SignInPage() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    if (isAuthenticated) {
-      const dest = fromState ?? (isAdmin ? '/admin' : '/dashboard')
-      navigate(dest, { replace: true })
-    }
-  }, [isAuthenticated, isAdmin, fromState, navigate])
+    if (!isAuthenticated || !user) return
+    const dest = isAdmin ? '/admin' : (fromState ?? '/dashboard')
+    navigate(dest, { replace: true })
+  }, [isAuthenticated, isAdmin, user, fromState, navigate])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -34,8 +32,7 @@ export function SignInPage() {
     setLoading(false)
 
     if (result.ok) {
-      const trimmed = email.trim().toLowerCase()
-      const dest = fromState ?? (isAdminEmail(trimmed) ? '/admin' : '/dashboard')
+      const dest = result.isAdmin ? '/admin' : (fromState ?? '/dashboard')
       navigate(dest, { replace: true })
     } else {
       setError(result.error)

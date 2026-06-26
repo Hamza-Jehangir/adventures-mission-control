@@ -33,10 +33,10 @@ function NavItem({
       to={to}
       end={end}
       className={({ isActive }) =>
-        `flex items-center gap-3 px-4 py-2.5 text-sm font-medium rounded-r-xl transition-all duration-200 ${
+        `sidebar-nav-item flex items-center gap-3 px-4 py-2.5 text-sm font-medium rounded-r-xl ${
           isActive
             ? 'nav-active'
-            : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-white/5 border-l-[3px] border-transparent'
+            : 'text-slate-600 dark:text-slate-400 hover:bg-white/70 dark:hover:bg-white/10 hover:text-slate-800 dark:hover:text-slate-200 border-l-[3px] border-transparent'
         }`
       }
     >
@@ -51,12 +51,12 @@ export function Sidebar() {
   const { signOut } = useAuth()
 
   return (
-    <aside className="dashboard-sidebar w-[240px] shrink-0 flex flex-col min-h-screen sticky top-0">
-      <div className="px-5 py-5 border-b border-slate-200/50 dark:border-slate-800/50">
+    <aside className="dashboard-sidebar w-[240px] shrink-0 flex flex-col h-screen sticky top-0 overflow-hidden">
+      <div className="shrink-0 px-5 py-5 border-b border-slate-200/50 dark:border-slate-800/50">
         <Logo />
       </div>
 
-      <nav className="flex-1 py-3 pb-36 space-y-0.5 overflow-y-auto no-scrollbar">
+      <nav className="flex-1 min-h-0 py-3 space-y-0.5 overflow-y-auto sidebar-scroll">
         {navItems.map((item) => (
           <NavItem key={item.to} {...item} />
         ))}
@@ -76,7 +76,7 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="fixed left-3 bottom-4 z-40 w-[216px] p-4 rounded-2xl bg-white/90 dark:bg-[#111820]/95 border border-slate-200/70 dark:border-slate-800/70 shadow-xl shadow-slate-900/10 dark:shadow-black/30 backdrop-blur-md">
+      <div className="shrink-0 mx-3 mb-4 p-4 rounded-2xl bg-white/90 dark:bg-[#111820]/95 border border-slate-200/70 dark:border-slate-800/70 shadow-xl shadow-slate-900/10 dark:shadow-black/30 backdrop-blur-md">
         <NavLink to="/dashboard/settings" className="flex items-center gap-3 mb-3 group">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-400 to-indigo-500 flex items-center justify-center text-sm font-bold text-white shadow-sm">
             HF
@@ -92,7 +92,7 @@ export function Sidebar() {
           type="button"
           onClick={() => {
             signOut()
-            navigate('/sign-in')
+            navigate('/sign-in', { replace: true, state: null })
           }}
           className="flex items-center gap-2 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors w-full px-1"
         >

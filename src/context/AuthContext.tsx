@@ -12,7 +12,9 @@ interface AuthContextValue {
   isAuthenticated: boolean
   isAdmin: boolean
   adminProfile: AdminProfile | null
-  signIn: (email: string, password: string) => Promise<{ ok: true } | { ok: false; error: string }>
+  signIn: (email: string, password: string) => Promise<
+    { ok: true; isAdmin: boolean; email: string } | { ok: false; error: string }
+  >
   signOut: () => void
 }
 
@@ -52,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     await new Promise((r) => setTimeout(r, 350))
     setUser({ email: trimmed })
-    return { ok: true as const }
+    return { ok: true as const, isAdmin: isAdminEmail(trimmed), email: trimmed }
   }, [])
 
   const signOut = useCallback(() => setUser(null), [])

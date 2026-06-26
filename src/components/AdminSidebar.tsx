@@ -1,0 +1,128 @@
+import { NavLink, useNavigate } from 'react-router-dom'
+import {
+  LayoutGrid, Inbox, ClipboardList, Rocket, Calendar,
+  CalendarCheck, LogOut, FolderKanban, GraduationCap, BookOpen,
+  Users, FileText, BarChart3, AlertTriangle, ScrollText,
+} from 'lucide-react'
+import { Logo } from './Logo'
+import { useAuth } from '../context/AuthContext'
+import { useAppData } from '../context/AppDataContext'
+import { getPersonByEmail } from '../utils/peopleRegistry'
+
+const navItems = [
+  { to: '/admin', label: 'Home', icon: LayoutGrid, end: true },
+  { to: '/admin/inbox', label: 'Inbox', icon: Inbox },
+]
+
+const workItems = [
+  { to: '/admin/tasks', label: 'Tasks', icon: ClipboardList },
+  { to: '/admin/projects', label: 'Projects', icon: FolderKanban },
+  { to: '/admin/ventures', label: 'Ventures', icon: Rocket },
+  { to: '/admin/meetings', label: 'Meetings', icon: Calendar },
+]
+
+const programItems = [
+  { to: '/admin/attendance', label: 'Attendance', icon: CalendarCheck },
+  { to: '/admin/training', label: 'Training', icon: GraduationCap },
+  { to: '/admin/knowledge', label: 'Knowledge', icon: BookOpen },
+]
+
+const peopleItems = [
+  { to: '/admin/interns', label: 'Interns', icon: Users },
+  { to: '/admin/applicants', label: 'Applicants', icon: FileText },
+]
+
+const insightItems = [
+  { to: '/admin/insights/tasks', label: 'Task Status', icon: BarChart3 },
+  { to: '/admin/insights/risk', label: 'Risk Engine', icon: AlertTriangle },
+  { to: '/admin/insights/ledger', label: 'Ledger', icon: ScrollText },
+]
+
+function NavItem({
+  to, label, icon: Icon, end,
+}: {
+  to: string; label: string; icon: typeof LayoutGrid; end?: boolean
+}) {
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      className={({ isActive }) =>
+        `flex items-center gap-3 px-4 py-2.5 text-sm font-medium rounded-r-xl transition-all duration-200 ${
+          isActive
+            ? 'nav-active'
+            : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-white/5 border-l-[3px] border-transparent'
+        }`
+      }
+    >
+      <Icon className="w-4 h-4 shrink-0 opacity-80" strokeWidth={1.75} />
+      {label}
+    </NavLink>
+  )
+}
+
+function NavSection({ title, items }: { title: string; items: typeof navItems }) {
+  return (
+    <>
+      <div className="px-5 pt-5 pb-1.5 text-[10px] font-semibold tracking-[0.16em] text-slate-400 uppercase">{title}</div>
+      {items.map((item) => <NavItem key={item.to} {...item} />)}
+    </>
+  )
+}
+
+export function AdminSidebar() {
+  const navigate = useNavigate()
+  const { signOut, adminProfile, user } = useAuth()
+  const { peopleRegistry } = useAppData()
+
+  const displayName = adminProfile?.name ?? 'Admin'
+  const initials = adminProfile?.initials ?? 'AD'
+  const email = user?.email ?? ''
+  const person = getPersonByEmail(peopleRegistry, email)
+  const roleLabel = person?.role ?? 'Super Admin'
+
+  return (
+    <aside className="dashboard-sidebar w-[240px] shrink-0 flex flex-col min-h-screen sticky top-0">
+      <div className="px-5 py-5 border-b border-slate-200/50 dark:border-slate-800/50">
+        <Logo />
+      </div>
+
+      <nav className="flex-1 py-3 pb-36 space-y-0.5 overflow-y-auto no-scrollbar">
+        {navItems.map((item) => <NavItem key={item.to} {...item} />)}
+        <NavSection title="Work" items={workItems} />
+        <NavSection title="Program" items={programItems} />
+        <NavSection title="People" items={peopleItems} />
+        <NavSection title="Insights" items={insightItems} />
+      </nav>
+
+      <div className="fixed left-3 bottom-4 z-40 w-[216px] p-4 rounded-2xl bg-white/90 dark:bg-[#111820]/95 border border-slate-200/70 dark:border-slate-800/70 shadow-xl shadow-slate-900/10 dark:shadow-black/30 backdrop-blur-md group">
+        <NavLink
+          to="/admin/settings"
+          className="flex items-center gap-3 mb-3 rounded-xl -mx-1 px-1 py-0.5 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+          title={displayName}
+        >
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-sm font-bold text-white shadow-sm">
+            {initials}
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-slate-900 dark:text-white truncate group-hover:text-violet-600 dark:group-hover:text-violet-400 transition-colors">
+              {displayName}
+            </div>
+            <div className="text-xs text-slate-500">{roleLabel}</div>
+          </div>
+        </NavLink>
+        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-medium whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity shadow-lg">
+          {displayName}
+        </div>
+        <button
+          type="button"
+          onClick={() => { signOut(); navigate('/sign-in') }}
+          className="flex items-center gap-2 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors w-full px-1"
+        >
+          <LogOut className="w-4 h-4" />
+          Sign out
+        </button>
+      </div>
+    </aside>
+  )
+}

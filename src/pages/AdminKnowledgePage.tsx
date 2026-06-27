@@ -1,14 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Video, Mic, FileText, Plus, ExternalLink } from 'lucide-react'
+import { FileText, Plus, ExternalLink } from 'lucide-react'
 import { PageHeader } from '../components/TopBar'
 import { useAppData } from '../context/AppDataContext'
 import type { KnowledgeLinkType } from '../data/adminContent'
-
-const linkTypeConfig: Record<KnowledgeLinkType, { icon: typeof Video; label: string; color: string }> = {
-  youtube: { icon: Video, label: 'YouTube', color: '#EF4444' },
-  ted: { icon: Mic, label: 'TED Talk', color: '#E11D48' },
-  article: { icon: FileText, label: 'Article', color: '#3B82F6' },
-}
+import { linkTypeConfig } from '../components/knowledge/linkTypeConfig'
 
 export function AdminKnowledgePage() {
   const { knowledgeCategories, addKnowledgeLink } = useAppData()

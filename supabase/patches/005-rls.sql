@@ -62,8 +62,12 @@ create policy "Interns update own attendance" on public.attendance for update us
 create policy "Interns delete own attendance" on public.attendance for delete using (
   intern_id in (select id from public.interns where user_id = auth.uid())
 );
-create policy "Interns insert own submissions" on public.task_submissions for insert with check (user_id = auth.uid());
-create policy "Interns update own submissions" on public.task_submissions for update using (user_id = auth.uid());
+create policy "Interns insert own submissions" on public.task_submissions for insert with check (
+  intern_id in (select id from public.interns where user_id = auth.uid())
+);
+create policy "Interns update own submissions" on public.task_submissions for update using (
+  intern_id in (select id from public.interns where user_id = auth.uid())
+);
 
 -- 3. High-Privilege Write Policies (Staff & Coordinators)
 create policy "Staff manage profiles" on public.profiles for all using (public.is_staff());

@@ -3,10 +3,9 @@ import { GraduationCap, Award, Plus, Send } from 'lucide-react'
 import { PageHeader } from '../components/TopBar'
 import { useAppData } from '../context/AppDataContext'
 import { TRAINING_FIELDS } from '../data/adminContent'
-import { createDefaultInternRoster } from '../data/interns'
 
 export function AdminTrainingPage() {
-  const { adminTrainingNotes, publishTrainingNote, adminCertificates, issueCertificate } = useAppData()
+  const { adminTrainingNotes, publishTrainingNote, adminCertificates, issueCertificate, internRoster } = useAppData()
   const [activeField, setActiveField] = useState<string>(TRAINING_FIELDS[0])
   const [draft, setDraft] = useState('')
   const [showCertForm, setShowCertForm] = useState(false)
@@ -14,7 +13,7 @@ export function AdminTrainingPage() {
   const [certDescription, setCertDescription] = useState('')
   const [generatedCert, setGeneratedCert] = useState<{ code: string; name: string } | null>(null)
 
-  const internOptions = createDefaultInternRoster()
+  const internOptions = internRoster
   const publishedForField = adminTrainingNotes.filter((n) => n.field === activeField)
 
   function handlePublish(e: FormEvent) {

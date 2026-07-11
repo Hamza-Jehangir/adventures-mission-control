@@ -2,7 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutGrid, Inbox, ClipboardList, Rocket, Calendar,
   CalendarCheck, LogOut, FolderKanban, GraduationCap, BookOpen,
-  Users, FileText, BarChart3, AlertTriangle, ScrollText,
+  Users, FileText, BarChart3, AlertTriangle, ScrollText, UserCheck,
 } from 'lucide-react'
 import { Logo } from './Logo'
 import { useAuth } from '../context/AuthContext'
@@ -30,6 +30,10 @@ const programItems = [
 const peopleItems = [
   { to: '/admin/interns', label: 'Interns', icon: Users },
   { to: '/admin/applicants', label: 'Applicants', icon: FileText },
+]
+
+const adminOnlyItems = [
+  { to: '/admin/users', label: 'User Access', icon: UserCheck },
 ]
 
 const insightItems = [
@@ -72,7 +76,8 @@ function NavSection({ title, items }: { title: string; items: typeof navItems })
 
 export function AdminSidebar() {
   const navigate = useNavigate()
-  const { signOut, adminProfile, user } = useAuth()
+  const { signOut, adminProfile, user, roles } = useAuth()
+  const isCoordinator = roles.includes('super_admin') || roles.includes('coordinator')
   const { peopleRegistry } = useAppData()
 
   const displayName = adminProfile?.name ?? 'Admin'
@@ -92,6 +97,7 @@ export function AdminSidebar() {
         <NavSection title="Work" items={workItems} />
         <NavSection title="Program" items={programItems} />
         <NavSection title="People" items={peopleItems} />
+        {isCoordinator && <NavSection title="Access" items={adminOnlyItems} />}
         <NavSection title="Insights" items={insightItems} />
       </nav>
 

@@ -2,6 +2,8 @@ export interface InternRecord {
   id: string
   name: string
   initials: string
+  email?: string
+  userId?: string
   history: Record<string, string>
 }
 

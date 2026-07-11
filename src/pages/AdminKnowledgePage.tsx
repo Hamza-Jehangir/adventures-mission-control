@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { FileText, Plus, ExternalLink } from 'lucide-react'
+import { FileText, Plus, ExternalLink, Trash2 } from 'lucide-react'
 import { PageHeader } from '../components/TopBar'
 import { useAppData } from '../context/AppDataContext'
 import type { KnowledgeLinkType } from '../data/adminContent'
 import { linkTypeConfig } from '../components/knowledge/linkTypeConfig'
 
 export function AdminKnowledgePage() {
-  const { knowledgeCategories, addKnowledgeLink } = useAppData()
+  const { knowledgeCategories, addKnowledgeLink, deleteKnowledgeLink } = useAppData()
   const [expandedId, setExpandedId] = useState<string | null>(knowledgeCategories[0]?.id ?? null)
   const [linkType, setLinkType] = useState<KnowledgeLinkType>('youtube')
   const [linkTitle, setLinkTitle] = useState('')
@@ -53,11 +53,8 @@ export function AdminKnowledgePage() {
                     const cfg = linkTypeConfig[link.type]
                     const Icon = cfg.icon
                     return (
-                      <a
+                      <div
                         key={link.id}
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
                         className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-700 transition-colors group"
                       >
                         <div
@@ -70,8 +67,24 @@ export function AdminKnowledgePage() {
                           <p className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{link.title}</p>
                           <p className="text-[10px] text-slate-400 uppercase tracking-wide">{cfg.label}</p>
                         </div>
-                        <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-teal-500 shrink-0" />
-                      </a>
+                        <a
+                          href={link.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-2 rounded-lg text-slate-400 hover:text-teal-500 hover:bg-teal-50 dark:hover:bg-teal-900/20 shrink-0"
+                          title="Open link"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => deleteKnowledgeLink(category.id, link.id)}
+                          className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 shrink-0"
+                          title="Delete link"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     )
                   })}
 

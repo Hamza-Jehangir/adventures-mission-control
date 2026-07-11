@@ -2,12 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { Calendar, Clock, Video, Users, Plus, Send, Copy, Check } from 'lucide-react'
 import { PageHeader } from '../components/TopBar'
 import { useAppData } from '../context/AppDataContext'
-import { createDefaultInternRoster } from '../data/interns'
 
 type Tab = 'upcoming' | 'past'
 
 export function AdminMeetingsPage() {
-  const { adminMeetings, createAdminMeeting } = useAppData()
+  const { adminMeetings, createAdminMeeting, internRoster } = useAppData()
   const [activeTab, setActiveTab] = useState<Tab>('upcoming')
   const [showForm, setShowForm] = useState(false)
   const [copiedId, setCopiedId] = useState<number | null>(null)
@@ -18,7 +17,8 @@ export function AdminMeetingsPage() {
   const [time, setTime] = useState('')
   const [recipient, setRecipient] = useState<string>('all')
 
-  const internOptions = createDefaultInternRoster()
+  const internOptions = internRoster
+  const reachableInterns = internOptions.filter((intern) => intern.email || intern.userId)
 
   const upcoming = adminMeetings.filter((m) => m.when === 'upcoming')
   const past = adminMeetings.filter((m) => m.when === 'past')
@@ -135,9 +135,11 @@ export function AdminMeetingsPage() {
               onChange={(e) => setRecipient(e.target.value)}
               className="w-full px-4 py-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-400/50"
             >
-              <option value="all">All interns (24)</option>
-              {internOptions.map((intern) => (
-                <option key={intern.id} value={intern.id}>{intern.name}</option>
+              <option value="all">All registered interns ({reachableInterns.length || internOptions.length})</option>
+              {(reachableInterns.length > 0 ? reachableInterns : internOptions).map((intern) => (
+                <option key={intern.id} value={intern.id}>
+                  {intern.name}{intern.email ? ` - ${intern.email}` : ''}
+                </option>
               ))}
             </select>
           </div>

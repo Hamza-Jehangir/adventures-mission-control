@@ -1,0 +1,822 @@
+import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import type { InternRecord } from '../data/interns'
+import type { AdminMeeting } from '../data/mockData'
+import type {
+  AdminCertificate, AdminProject, AdminTrainingNote, KnowledgeCategory, KnowledgeLinkType, ProjectDepartment,
+} from '../data/adminContent'
+import type { LedgerEntry } from '../utils/ledger'
+import type { TaskItem, TaskStatus, TaskSubmission } from '../data/projects'
+import type { AppNotification, InboxMessage } from '../data/mockData'
+import type { AppRole, InternDepartment, PersonEntry } from '../data/roles'
+
+const ROLE_LABELS: Record<string, AppRole> = {
+  super_admin: 'Super Admin',
+  coordinator: 'Coordinator',
+  track_lead: 'Track Lead',
+  trainer: 'Trainer',
+  intern: 'Intern',
+  viewer: 'Viewer',
+}
+
+const ROLE_VALUES: Record<AppRole, string> = {
+  'Super Admin': 'super_admin',
+  Coordinator: 'coordinator',
+  'Track Lead': 'track_lead',
+  Trainer: 'trainer',
+  Intern: 'intern',
+  Viewer: 'viewer',
+}
+
+function initials(name: string): string {
+  return name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+}
+
+export async function loadBackendInternRoster(): Promise<InternRecord[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+
+  const { data: interns, error: internsError } = await supabase
+    .from('interns')
+    .select('id, full_name, initials, email, user_id')
+    .order('full_name')
+
+  if (internsError) {
+    console.warn('Supabase interns load failed:', internsError.message)
+    return null
+  }
+
+  const { data: attendance, error: attendanceError } = await supabase
+    .from('attendance')
+    .select('intern_id, date_key, check_in_time')
+
+  if (attendanceError) {
+    console.warn('Supabase attendance load failed:', attendanceError.message)
+  }
+
+  return (interns ?? []).map((intern) => {
+    const history: Record<string, string> = {}
+    for (const row of attendance ?? []) {
+      if (row.intern_id === intern.id && row.date_key && row.check_in_time) {
+        history[row.date_key] = row.check_in_time
+      }
+    }
+
+    return {
+      id: intern.id,
+      name: intern.full_name,
+      initials: intern.initials ?? initials(intern.full_name),
+      email: intern.email ?? undefined,
+      userId: intern.user_id ?? undefined,
+      history,
+    }
+  })
+}
+
+export async function toggleBackendAttendance(internId: string, dateKey: string, time: string, present: boolean) {
+  if (!isSupabaseConfigured || !supabase) return
+
+  if (!present) {
+    const { error } = await supabase
+      .from('attendance')
+      .delete()
+      .eq('intern_id', internId)
+      .eq('date_key', dateKey)
+    if (error) console.warn('Supabase attendance delete failed:', error.message)
+    return
+  }
+
+  const { error } = await supabase
+    .from('attendance')
+    .upsert({
+      intern_id: internId,
+      date_key: dateKey,
+      check_in_time: time,
+    }, { onConflict: 'intern_id,date_key' })
+
+  if (error) console.warn('Supabase attendance save failed:', error.message)
+}
+
+export async function loadBackendProjects(): Promise<AdminProject[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('projects')
+    .select('id, name, description, departments, created_at')
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    console.warn('Supabase projects load failed:', error.message)
+    return null
+  }
+
+  return (data ?? []).map((project) => ({
+    id: project.id,
+    title: project.name,
+    description: project.description ?? '',
+    departments: (project.departments ?? []) as ProjectDepartment[],
+    createdAt: project.created_at,
+  }))
+}
+
+export async function createBackendProject(title: string, description: string, departments: ProjectDepartment[]) {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('projects')
+    .insert({ name: title, description, departments })
+    .select('id, name, description, departments, created_at')
+    .single()
+
+  if (error) {
+    console.warn('Supabase project create failed:', error.message)
+    return null
+  }
+
+  return {
+    id: data.id,
+    title: data.name,
+    description: data.description ?? '',
+    departments: (data.departments ?? []) as ProjectDepartment[],
+    createdAt: data.created_at,
+  } satisfies AdminProject
+}
+
+export async function deleteBackendProject(id: string) {
+  if (!isSupabaseConfigured || !supabase) return
+  const { error } = await supabase.from('projects').delete().eq('id', id)
+  if (error) console.warn('Supabase project delete failed:', error.message)
+}
+
+export async function loadBackendMeetings(): Promise<AdminMeeting[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('meetings')
+    .select('id, title, description, starts_at, meet_link, recipient_label, status, created_at')
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    console.warn('Supabase meetings load failed:', error.message)
+    return null
+  }
+
+  return (data ?? []).map((meeting, index) => {
+    const startsAt = meeting.starts_at ? new Date(meeting.starts_at) : null
+    return {
+      id: index + 1,
+      title: meeting.title,
+      description: meeting.description ?? '',
+      date: startsAt?.toISOString().slice(0, 10) ?? '',
+      time: startsAt?.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) ?? '',
+      meetLink: meeting.meet_link ?? '',
+      recipientLabel: meeting.recipient_label ?? 'All interns',
+      recipientIds: 'all',
+      when: startsAt && startsAt.getTime() < Date.now() ? 'past' : 'upcoming',
+      status: meeting.status === 'completed' ? 'completed' : 'scheduled',
+    }
+  })
+}
+
+export async function createBackendMeeting(input: {
+  title: string
+  description: string
+  date: string
+  time: string
+  meetLink: string
+  recipientLabel: string
+  recipientIds: string[] | 'all'
+}) {
+  if (!isSupabaseConfigured || !supabase) return
+  const startsAt = input.date ? new Date(`${input.date}T${input.time || '00:00'}`).toISOString() : null
+  const { data: meeting, error } = await supabase.from('meetings').insert({
+    title: input.title,
+    description: input.description,
+    starts_at: startsAt,
+    meet_link: input.meetLink,
+    recipient_label: input.recipientLabel,
+  }).select('id').single()
+  if (error) console.warn('Supabase meeting create failed:', error.message)
+
+  if (meeting?.id) {
+    const internIds = input.recipientIds === 'all'
+      ? await loadAllInternIds()
+      : input.recipientIds
+
+    if (internIds.length > 0) {
+      const { error: attendeeError } = await supabase.from('meeting_attendees').insert(
+        internIds.map((internId) => ({ meeting_id: meeting.id, intern_id: internId })),
+      )
+      if (attendeeError) console.warn('Supabase meeting attendees failed:', attendeeError.message)
+    }
+
+    const { error: emailError } = await supabase.functions.invoke('send-meeting-email', {
+      body: { meetingId: meeting.id },
+    })
+    if (emailError) console.warn('Supabase meeting email function failed:', emailError.message)
+  }
+
+  const { error: notificationError } = await supabase.from('notifications').insert({
+    title: 'Meeting scheduled',
+    body: `${input.title} - ${input.recipientLabel}`,
+    link: '/dashboard/meetings',
+  })
+  if (notificationError) console.warn('Supabase meeting notification failed:', notificationError.message)
+}
+
+async function loadAllInternIds(): Promise<string[]> {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase
+    .from('interns')
+    .select('id, email, user_id')
+    .or('email.not.is.null,user_id.not.is.null')
+  if (error) {
+    console.warn('Supabase intern id load failed:', error.message)
+    return []
+  }
+  return (data ?? []).map((row) => row.id)
+}
+
+export async function loadBackendKnowledge(): Promise<KnowledgeCategory[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('kb_articles')
+    .select('id, category, link_type, title, url')
+    .order('category')
+
+  if (error) {
+    console.warn('Supabase knowledge load failed:', error.message)
+    return null
+  }
+
+  const categories = new Map<string, KnowledgeCategory>()
+  for (const row of data ?? []) {
+    if (!categories.has(row.category)) {
+      categories.set(row.category, {
+        id: row.category.toLowerCase().replace(/\s+/g, '-'),
+        name: row.category,
+        description: '',
+        accent: 'from-teal-500 to-cyan-600',
+        links: [],
+      })
+    }
+    categories.get(row.category)!.links.push({
+      id: row.id,
+      type: (row.link_type ?? 'article') as KnowledgeLinkType,
+      title: row.title,
+      url: row.url ?? '',
+    })
+  }
+
+  return [...categories.values()]
+}
+
+export async function addBackendKnowledgeLink(category: string, type: KnowledgeLinkType, title: string, url: string) {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('kb_articles')
+    .insert({ category, link_type: type, title, url })
+    .select('id')
+    .single()
+
+  if (error) {
+    console.warn('Supabase knowledge create failed:', error.message)
+    return null
+  }
+
+  return data.id as string
+}
+
+export async function deleteBackendKnowledgeLink(id: string) {
+  if (!isSupabaseConfigured || !supabase) return
+  const { error } = await supabase.from('kb_articles').delete().eq('id', id)
+  if (error) console.warn('Supabase knowledge delete failed:', error.message)
+}
+
+export async function loadBackendTrainingNotes(): Promise<AdminTrainingNote[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('training_modules')
+    .select('id, field, content, published_at')
+    .order('published_at', { ascending: false })
+
+  if (error) {
+    console.warn('Supabase training load failed:', error.message)
+    return null
+  }
+
+  return (data ?? []).map((note) => ({
+    id: note.id,
+    field: note.field ?? 'General',
+    content: note.content ?? '',
+    publishedAt: note.published_at,
+  }))
+}
+
+export async function publishBackendTrainingNote(field: string, content: string) {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('training_modules')
+    .insert({ title: field, field, content })
+    .select('id, field, content, published_at')
+    .single()
+
+  if (error) {
+    console.warn('Supabase training create failed:', error.message)
+    return null
+  }
+
+  return {
+    id: data.id,
+    field: data.field ?? field,
+    content: data.content ?? content,
+    publishedAt: data.published_at,
+  } satisfies AdminTrainingNote
+}
+
+export async function loadBackendCertificates(): Promise<AdminCertificate[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('certificates')
+    .select('id, intern_id, description, certificate_code, issued_at, interns(full_name)')
+    .order('issued_at', { ascending: false })
+
+  if (error) {
+    console.warn('Supabase certificates load failed:', error.message)
+    return null
+  }
+
+  return (data ?? []).map((cert) => ({
+    id: cert.id,
+    internId: cert.intern_id,
+    internName: (cert.interns as { full_name?: string } | null)?.full_name ?? 'Intern',
+    description: cert.description,
+    issuedAt: cert.issued_at,
+    certificateCode: cert.certificate_code,
+  }))
+}
+
+export async function issueBackendCertificate(internId: string, description: string, certificateCode: string) {
+  if (!isSupabaseConfigured || !supabase) return
+  const { error } = await supabase
+    .from('certificates')
+    .insert({ intern_id: internId, description, certificate_code: certificateCode })
+  if (error) console.warn('Supabase certificate issue failed:', error.message)
+}
+
+export async function loadBackendLedger(): Promise<LedgerEntry[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('activity_ledger')
+    .select('id, actor_label, action, category, detail, created_at')
+    .order('created_at', { ascending: false })
+    .limit(200)
+
+  if (error) {
+    console.warn('Supabase ledger load failed:', error.message)
+    return null
+  }
+
+  return (data ?? []).map((entry) => ({
+    id: entry.id,
+    timestamp: entry.created_at,
+    actor: entry.actor_label ?? 'System',
+    actorRole: '',
+    action: entry.action,
+    category: entry.category as LedgerEntry['category'],
+    detail: entry.detail ?? '',
+  }))
+}
+
+export async function appendBackendLedger(entry: Omit<LedgerEntry, 'id' | 'timestamp'>) {
+  if (!isSupabaseConfigured || !supabase) return
+  const { error } = await supabase.from('activity_ledger').insert({
+    actor_label: entry.actor,
+    action: entry.action,
+    category: entry.category,
+    detail: entry.detail,
+  })
+  if (error) console.warn('Supabase ledger insert failed:', error.message)
+}
+
+export async function loadBackendPeopleRegistry(): Promise<PersonEntry[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data: profiles, error: profilesError } = await supabase
+    .from('profiles')
+    .select('id, email, full_name, user_roles(role)')
+    .order('full_name')
+
+  if (profilesError) {
+    console.warn('Supabase people profiles load failed:', profilesError.message)
+    return null
+  }
+
+  const { data: interns, error: internsError } = await supabase
+    .from('interns')
+    .select('id, user_id, full_name, email, tracks(name)')
+    .order('full_name')
+
+  if (internsError) console.warn('Supabase people interns load failed:', internsError.message)
+
+  const people = new Map<string, PersonEntry>()
+
+  for (const profile of (profiles ?? []) as unknown as {
+    id: string
+    email: string
+    full_name: string | null
+    user_roles: { role: string }[]
+  }[]) {
+    const roles = profile.user_roles?.map((row) => row.role) ?? []
+    const primaryRole = roles.find((role) => role !== 'intern') ?? roles[0] ?? 'viewer'
+    const kind = primaryRole === 'intern' ? 'intern' : 'admin'
+    people.set(profile.id, {
+      id: profile.id,
+      name: profile.full_name ?? profile.email.split('@')[0],
+      email: profile.email,
+      kind,
+      role: ROLE_LABELS[primaryRole] ?? 'Viewer',
+      department: null,
+    })
+  }
+
+  for (const intern of (interns ?? []) as unknown as {
+    id: string
+    user_id: string | null
+    full_name: string
+    email: string | null
+    tracks: { name: string } | null
+  }[]) {
+    const key = intern.user_id ?? intern.id
+    const existing = people.get(key)
+    people.set(key, {
+      id: existing?.id ?? intern.id,
+      name: intern.full_name,
+      email: existing?.email ?? intern.email ?? undefined,
+      kind: 'intern',
+      role: existing?.role ?? 'Intern',
+      department: (intern.tracks?.name as InternDepartment | null) ?? existing?.department ?? null,
+    })
+  }
+
+  return [...people.values()]
+}
+
+export async function updateBackendPersonRole(personId: string, role: AppRole) {
+  if (!isSupabaseConfigured || !supabase) return
+  const roleValue = ROLE_VALUES[role]
+  const { error: deleteError } = await supabase.from('user_roles').delete().eq('user_id', personId)
+  if (deleteError) {
+    console.warn('Supabase role delete failed:', deleteError.message)
+    return
+  }
+
+  const { error } = await supabase.from('user_roles').insert({ user_id: personId, role: roleValue })
+  if (error) console.warn('Supabase role update failed:', error.message)
+}
+
+export async function loadBackendNotifications(): Promise<{ notifications: AppNotification[]; inbox: InboxMessage[] } | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+
+  // Get current user id so we only fetch our own notifications + system-wide ones
+  const { data: { user } } = await supabase.auth.getUser()
+  const uid = user?.id
+
+  let query = supabase
+    .from('notifications')
+    .select('id, title, body, link, read, created_at, user_id')
+    .order('created_at', { ascending: false })
+    .limit(100)
+
+  if (uid) {
+    query = query.or(`user_id.eq.${uid},user_id.is.null`)
+  } else {
+    query = query.is('user_id', null)
+  }
+
+  const { data, error } = await query
+
+  if (error) {
+    console.warn('Supabase notifications load failed:', error.message)
+    return null
+  }
+
+  const notifications: AppNotification[] = (data ?? []).map((row) => ({
+    id: row.id,
+    type: row.link?.includes('meeting') ? 'meeting' : row.link?.includes('task') ? 'task' : 'inbox',
+    title: row.title,
+    body: row.body ?? '',
+    time: new Date(row.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    read: row.read,
+    link: row.link ?? '/dashboard/inbox',
+  }))
+
+  const inbox: InboxMessage[] = notifications
+    .filter((item) => item.type === 'inbox')
+    .map((item, index) => ({
+      id: index + 1,
+      subject: item.title,
+      body: item.body,
+      time: item.time,
+      unread: !item.read,
+    }))
+
+  return { notifications, inbox }
+}
+
+export async function markBackendNotificationRead(id: string) {
+  if (!isSupabaseConfigured || !supabase || id.startsWith('inbox-') || id.startsWith('task-') || id.startsWith('meeting-')) return
+  const { error } = await supabase.from('notifications').update({ read: true }).eq('id', id)
+  if (error) console.warn('Supabase notification read failed:', error.message)
+}
+
+export async function markAllBackendNotificationsRead() {
+  if (!isSupabaseConfigured || !supabase) return
+  const { error } = await supabase.from('notifications').update({ read: true }).eq('read', false)
+  if (error) console.warn('Supabase notifications read-all failed:', error.message)
+}
+
+export interface ApplicantRecord {
+  id: string
+  fullName: string
+  email: string
+  phone?: string
+  track?: string
+  status: 'pending' | 'approved' | 'rejected'
+  createdAt: string
+  payload: Record<string, unknown>
+}
+
+export async function loadBackendApplications(): Promise<ApplicantRecord[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('applications')
+    .select('id, full_name, email, phone, track, status, payload, created_at')
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    console.warn('Supabase applications load failed:', error.message)
+    return null
+  }
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    fullName: row.full_name,
+    email: row.email,
+    phone: row.phone ?? undefined,
+    track: row.track ?? undefined,
+    status: row.status as ApplicantRecord['status'],
+    createdAt: row.created_at,
+    payload: (row.payload ?? {}) as Record<string, unknown>,
+  }))
+}
+
+export async function updateBackendApplicationStatus(id: string, status: ApplicantRecord['status']) {
+  if (!isSupabaseConfigured || !supabase) return false
+  const { error } = await supabase
+    .from('applications')
+    .update({ status })
+    .eq('id', id)
+
+  if (error) {
+    console.warn('Supabase application status update failed:', error.message)
+    return false
+  }
+
+  return true
+}
+
+type BackendTaskRow = {
+  id: string
+  title: string
+  description: string | null
+  status: TaskStatus
+  priority: TaskItem['priority']
+  due_at: string | null
+  projects: { name: string } | null
+  task_assignments: {
+    intern_id: string
+    read_at: string | null
+    interns: { full_name: string } | null
+  }[]
+  task_submissions: {
+    body: string | null
+    comment: string | null
+    files: { name: string; size: number }[]
+    submitted_at: string
+  }[]
+}
+
+function formatDueDate(value: string | null): string | undefined {
+  if (!value) return undefined
+  return new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+function mapBackendTask(row: BackendTaskRow): TaskItem {
+  const assignment = row.task_assignments?.[0]
+  const latestSubmission = [...(row.task_submissions ?? [])]
+    .sort((a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime())[0]
+
+  return {
+    id: row.id,
+    project: row.projects?.name ?? 'General',
+    title: row.title,
+    status: row.status,
+    priority: row.priority,
+    due: formatDueDate(row.due_at),
+    read: Boolean(assignment?.read_at) || row.status === 'submitted' || row.status === 'approved',
+    assignee: assignment?.interns?.full_name ?? 'Unassigned',
+    description: row.description ?? undefined,
+    submission: latestSubmission
+      ? {
+          text: latestSubmission.body ?? '',
+          comment: latestSubmission.comment ?? undefined,
+          files: latestSubmission.files ?? [],
+          submittedAt: latestSubmission.submitted_at,
+        }
+      : undefined,
+  }
+}
+
+export async function loadBackendTasks(): Promise<TaskItem[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('tasks')
+    .select(`
+      id,
+      title,
+      description,
+      status,
+      priority,
+      due_at,
+      projects(name),
+      task_assignments(
+        intern_id,
+        read_at,
+        interns(full_name)
+      ),
+      task_submissions(
+        body,
+        comment,
+        files,
+        submitted_at
+      )
+    `)
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    console.warn('Supabase tasks load failed:', error.message)
+    return null
+  }
+
+  return ((data ?? []) as unknown as BackendTaskRow[]).map(mapBackendTask)
+}
+
+async function findTaskInternId(taskId: string, assigneeName?: string): Promise<string | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+
+  const { data, error } = await supabase
+    .from('task_assignments')
+    .select('intern_id, interns(full_name)')
+    .eq('task_id', taskId)
+
+  if (error) {
+    console.warn('Supabase task assignment lookup failed:', error.message)
+    return null
+  }
+
+  const rows = (data ?? []) as unknown as { intern_id: string; interns: { full_name: string } | null }[]
+  return rows.find((row) => row.interns?.full_name === assigneeName)?.intern_id ?? rows[0]?.intern_id ?? null
+}
+
+export async function submitBackendTask(
+  taskId: string,
+  submission: Omit<TaskSubmission, 'submittedAt'>,
+  assigneeName?: string,
+) {
+  if (!isSupabaseConfigured || !supabase) return
+  const internId = await findTaskInternId(taskId, assigneeName)
+  if (!internId) {
+    console.warn('Supabase task submit skipped: no assignment found')
+    return
+  }
+
+  const { error: submissionError } = await supabase.from('task_submissions').insert({
+    task_id: taskId,
+    intern_id: internId,
+    body: submission.text,
+    comment: submission.comment ?? null,
+    files: submission.files,
+  })
+
+  if (submissionError) {
+    console.warn('Supabase task submission failed:', submissionError.message)
+    return
+  }
+
+  const { error: taskError } = await supabase
+    .from('tasks')
+    .update({ status: 'submitted' })
+    .eq('id', taskId)
+
+  if (taskError) console.warn('Supabase task status update failed:', taskError.message)
+}
+
+export async function markBackendTaskRead(taskId: string, assigneeName?: string) {
+  if (!isSupabaseConfigured || !supabase) return
+  const internId = await findTaskInternId(taskId, assigneeName)
+  if (!internId) return
+
+  const { error } = await supabase
+    .from('task_assignments')
+    .update({ read_at: new Date().toISOString() })
+    .eq('task_id', taskId)
+    .eq('intern_id', internId)
+
+  if (error) console.warn('Supabase task read update failed:', error.message)
+}
+
+export async function reviewBackendTask(taskId: string, status: 'needs_revision' | 'approved') {
+  if (!isSupabaseConfigured || !supabase) return
+  const { error: taskError } = await supabase
+    .from('tasks')
+    .update({ status })
+    .eq('id', taskId)
+
+  if (taskError) {
+    console.warn('Supabase task review update failed:', taskError.message)
+    return
+  }
+
+  const { data: latestSubmission } = await supabase
+    .from('task_submissions')
+    .select('id')
+    .eq('task_id', taskId)
+    .order('submitted_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  const { error: reviewError } = await supabase.from('task_reviews').insert({
+    task_id: taskId,
+    submission_id: latestSubmission?.id ?? null,
+    status,
+  })
+
+  if (reviewError) console.warn('Supabase task review insert failed:', reviewError.message)
+}
+
+// ─── User Approval (profiles table) ──────────────────────────────────────────
+
+export interface PendingUserRecord {
+  id: string
+  email: string
+  fullName: string | null
+  createdAt: string
+  status: 'pending' | 'approved' | 'rejected'
+  rejectionReason: string | null
+}
+
+export async function loadBackendPendingUsers(): Promise<PendingUserRecord[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, email, full_name, status, rejection_reason, created_at')
+    .in('status', ['pending', 'rejected'])
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    console.warn('Supabase pending users load failed:', error.message)
+    return null
+  }
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    email: row.email,
+    fullName: row.full_name,
+    createdAt: row.created_at,
+    status: row.status as PendingUserRecord['status'],
+    rejectionReason: row.rejection_reason,
+  }))
+}
+
+export async function approveBackendUser(userId: string): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false
+  const { error } = await supabase
+    .from('profiles')
+    .update({ status: 'approved', rejection_reason: null })
+    .eq('id', userId)
+
+  if (error) {
+    console.warn('Supabase user approve failed:', error.message)
+    return false
+  }
+  return true
+}
+
+export async function rejectBackendUser(userId: string, reason: string): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false
+  const { error } = await supabase
+    .from('profiles')
+    .update({ status: 'rejected', rejection_reason: reason || 'Access declined.' })
+    .eq('id', userId)
+
+  if (error) {
+    console.warn('Supabase user reject failed:', error.message)
+    return false
+  }
+  return true
+}

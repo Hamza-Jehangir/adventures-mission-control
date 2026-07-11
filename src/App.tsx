@@ -9,6 +9,7 @@ import { DashboardLayout } from './components/DashboardLayout'
 import { AdminDashboardLayout } from './components/AdminDashboardLayout'
 import { LandingPage } from './pages/LandingPage'
 import { SignInPage } from './pages/SignInPage'
+import { ApprovalPage } from './pages/ApprovalPage'
 
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })))
 const InboxPage = lazy(() => import('./pages/InboxPage').then((m) => ({ default: m.InboxPage })))
@@ -32,6 +33,7 @@ const AdminApplicantsPage = lazy(() => import('./pages/AdminApplicantsPage').the
 const AdminTaskStatusPage = lazy(() => import('./pages/AdminTaskStatusPage').then((m) => ({ default: m.AdminTaskStatusPage })))
 const AdminRiskEnginePage = lazy(() => import('./pages/AdminRiskEnginePage').then((m) => ({ default: m.AdminRiskEnginePage })))
 const AdminLedgerPage = lazy(() => import('./pages/AdminLedgerPage').then((m) => ({ default: m.AdminLedgerPage })))
+const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })))
 
 function PageLoader() {
   return (
@@ -50,6 +52,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/sign-in" element={<SignInPage />} />
+          <Route path="/approval" element={<ApprovalPage />} />
           <Route
             path="/dashboard"
             element={
@@ -86,6 +89,7 @@ export default function App() {
             <Route path="knowledge" element={<Suspense fallback={<PageLoader />}><AdminKnowledgePage /></Suspense>} />
             <Route path="interns" element={<Suspense fallback={<PageLoader />}><AdminInternsPage /></Suspense>} />
             <Route path="applicants" element={<Suspense fallback={<PageLoader />}><AdminApplicantsPage /></Suspense>} />
+            <Route path="users" element={<Suspense fallback={<PageLoader />}><AdminUsersPage /></Suspense>} />
             <Route path="insights/tasks" element={<Suspense fallback={<PageLoader />}><AdminTaskStatusPage /></Suspense>} />
             <Route path="insights/risk" element={<Suspense fallback={<PageLoader />}><AdminRiskEnginePage /></Suspense>} />
             <Route path="insights/ledger" element={<Suspense fallback={<PageLoader />}><AdminLedgerPage /></Suspense>} />

@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { Calendar, Clock, Video, Users } from 'lucide-react'
 import { PageHeader } from '../components/TopBar'
-import { meetings } from '../data/mockData'
+import { useAppData } from '../context/AppDataContext'
 
 type Tab = 'upcoming' | 'past' | 'actions'
 
 export function MeetingsPage() {
+  const { adminMeetings } = useAppData()
   const [activeTab, setActiveTab] = useState<Tab>('upcoming')
 
-  const upcoming = meetings.filter((m) => m.when === 'upcoming')
-  const past = meetings.filter((m) => m.when === 'past')
+  const upcoming = adminMeetings.filter((m) => m.when === 'upcoming')
+  const past = adminMeetings.filter((m) => m.when === 'past')
 
   const tabs: { key: Tab; label: string; count: number }[] = [
     { key: 'upcoming', label: 'Upcoming', count: upcoming.length },
@@ -72,6 +73,7 @@ export function MeetingsPage() {
                     </span>
                     <button
                       type="button"
+                      onClick={() => window.open(meeting.meetLink, '_blank', 'noopener,noreferrer')}
                       className="flex items-center gap-1.5 text-teal-600 hover:text-teal-700 font-medium"
                     >
                       <Video className="w-3.5 h-3.5" />
@@ -79,18 +81,20 @@ export function MeetingsPage() {
                     </button>
                     <span className="flex items-center gap-1.5">
                       <Users className="w-3.5 h-3.5" />
-                      {meeting.participants}
+                      {meeting.recipientLabel}
                     </span>
                   </div>
                 </div>
                 {meeting.when === 'upcoming' && (
-                  <button
-                    type="button"
+                  <a
+                    href={meeting.meetLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/20 rounded-full hover:bg-teal-100 dark:hover:bg-teal-900/30 transition-colors shrink-0"
                   >
                     <Video className="w-4 h-4" />
                     Join
-                  </button>
+                  </a>
                 )}
               </div>
             </div>

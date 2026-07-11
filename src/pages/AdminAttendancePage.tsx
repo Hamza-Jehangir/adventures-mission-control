@@ -8,7 +8,6 @@ import { DashboardCard } from '../components/ui/DashboardCard'
 import { attendanceDaysLoggedLabel } from '../utils/metrics'
 import { ProgressRing } from '../components/ui/ProgressRing'
 import type { InternRecord } from '../data/interns'
-import { TOTAL_INTERNS } from '../data/adminConfig'
 
 function AttendanceDot({
   present, title, onClick,
@@ -59,6 +58,8 @@ export function AdminAttendancePage() {
   const attendance = useMemo(() => getAdminAttendance(adminAttendanceByEmail, email), [adminAttendanceByEmail, email])
   const dateRange = getAttendanceDateRange(30)
   const weekColumns = getInternAttendanceColumns()
+  const totalInterns = internRoster.length
+  const activePercent = totalInterns > 0 ? Math.round((checkedInInternCount / totalInterns) * 100) : 0
 
   return (
     <div className="space-y-5">
@@ -85,9 +86,9 @@ export function AdminAttendancePage() {
         </DashboardCard>
 
         <DashboardCard accent="orange" padding="lg" className="flex flex-col items-center justify-center text-center">
-          <ProgressRing size={96} value={Math.round((checkedInInternCount / TOTAL_INTERNS) * 100)} />
+          <ProgressRing size={96} value={activePercent} />
           <p className="mt-4 text-sm font-semibold text-slate-700 dark:text-slate-300">Workforce active</p>
-          <p className="mt-1 text-xs font-medium text-slate-500">{noCheckInsCount}/{TOTAL_INTERNS} absent</p>
+          <p className="mt-1 text-xs font-medium text-slate-500">{noCheckInsCount}/{totalInterns} absent</p>
         </DashboardCard>
       </div>
 

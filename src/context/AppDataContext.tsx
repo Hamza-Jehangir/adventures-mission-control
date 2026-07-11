@@ -1,19 +1,16 @@
 import {
-  createContext, useContext, useState, useCallback, useRef, useMemo, type ReactNode,
+  createContext, useContext, useState, useCallback, useRef, useMemo, useEffect, type ReactNode,
 } from 'react'
 import {
-  inboxMessages as initialInbox,
-  initialNotifications,
   meetings as seedMeetings,
   type InboxMessage,
   type AppNotification,
   type AdminMeeting,
 } from '../data/mockData'
-import { adminAllTasks as seedAdminTasks } from '../data/adminTasks'
 import { HAMZA_INTERN_ID, type InternRecord } from '../data/interns'
-import { TOTAL_INTERNS } from '../data/adminConfig'
-import { initialTasks, isTaskUnread, type TaskItem, type TaskSubmission } from '../data/projects'
+import { isTaskUnread, type TaskItem, type TaskSubmission } from '../data/projects'
 import { toDateKey } from '../utils/dates'
+import { useAuth } from './AuthContext'
 import {
   loadAttendance, saveAttendance, loadDailyProgress, saveDailyProgress,
   type AttendanceState, type DailyProgress,
@@ -25,18 +22,45 @@ import type {
   AdminProject, AdminTrainingNote, AdminCertificate, KnowledgeCategory, ProjectDepartment,
 } from '../data/adminContent'
 import {
-  DEFAULT_KNOWLEDGE_CATEGORIES, type KnowledgeLink, type KnowledgeLinkType,
+  type KnowledgeLink, type KnowledgeLinkType,
 } from '../data/adminContent'
 import {
-  loadPeopleRegistry, savePeopleRegistry, updatePersonRole, updatePersonDepartment,
+  updatePersonRole, updatePersonDepartment,
 } from '../utils/peopleRegistry'
 import {
-  loadInternRoster, saveInternRoster, countPresentToday,
+  countPresentToday,
 } from '../utils/internStorage'
 import type { PersonEntry } from '../data/roles'
 import type { AppRole, InternDepartment } from '../data/roles'
-import { createLedgerEntry, loadLedger, saveLedger, type LedgerEntry } from '../utils/ledger'
+import { createLedgerEntry, type LedgerEntry } from '../utils/ledger'
 import { useDebouncedSave } from '../utils/useDebouncedSave'
+import {
+  addBackendKnowledgeLink,
+  appendBackendLedger,
+  createBackendMeeting,
+  createBackendProject,
+  deleteBackendKnowledgeLink,
+  deleteBackendProject,
+  issueBackendCertificate,
+  loadBackendCertificates,
+  loadBackendInternRoster,
+  loadBackendKnowledge,
+  loadBackendLedger,
+  loadBackendMeetings,
+  loadBackendNotifications,
+  loadBackendPeopleRegistry,
+  loadBackendProjects,
+  loadBackendTasks,
+  loadBackendTrainingNotes,
+  markAllBackendNotificationsRead,
+  markBackendTaskRead,
+  markBackendNotificationRead,
+  publishBackendTrainingNote,
+  reviewBackendTask,
+  submitBackendTask,
+  toggleBackendAttendance,
+  updateBackendPersonRole,
+} from '../services/backendData'
 
 interface MetricsState {
   performanceScore: number
@@ -93,6 +117,7 @@ interface AppDataContextValue {
   issueCertificate: (internId: string, internName: string, description: string) => AdminCertificate
   knowledgeCategories: KnowledgeCategory[]
   addKnowledgeLink: (categoryId: string, type: KnowledgeLinkType, title: string, url: string) => void
+  deleteKnowledgeLink: (categoryId: string, linkId: string) => void
   peopleRegistry: PersonEntry[]
   setPersonRole: (personId: string, role: AppRole) => void
   setPersonDepartment: (personId: string, department: InternDepartment | null) => void
@@ -104,42 +129,26 @@ const AppDataContext = createContext<AppDataContextValue | null>(null)
 
 const CELEBRATION_MS = 2800
 const CONFETTI_MS = 4500
-const ADMIN_MEETINGS_KEY = 'av-admin-meetings-v1'
-const ADMIN_PROJECTS_KEY = 'av-admin-projects-v1'
-const ADMIN_TRAINING_KEY = 'av-admin-training-v1'
-const ADMIN_CERTS_KEY = 'av-admin-certificates-v1'
-const ADMIN_KNOWLEDGE_KEY = 'av-admin-knowledge-v1'
 
-function loadJson<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key)
-    if (!raw) return fallback
-    return JSON.parse(raw) as T
-  } catch {
-    return fallback
-  }
+function omitRecordKey<T>(record: Record<string, T>, key: string): Record<string, T> {
+  const next = { ...record }
+  delete next[key]
+  return next
 }
 
-function loadAdminMeetings(): AdminMeeting[] {
-  try {
-    const raw = localStorage.getItem(ADMIN_MEETINGS_KEY)
-    if (!raw) return []
-    return JSON.parse(raw) as AdminMeeting[]
-  } catch {
-    return []
-  }
+function isHamzaIntern(intern: InternRecord): boolean {
+  return intern.id === HAMZA_INTERN_ID || intern.name === 'Hamza Faheem'
 }
 
 function syncHamzaToRoster(roster: InternRecord[], attendance: AttendanceState): InternRecord[] {
   const todayKey = toDateKey(new Date())
   const time = attendance.history[todayKey]
   return roster.map((intern) => {
-    if (intern.id !== HAMZA_INTERN_ID) return intern
+    if (!isHamzaIntern(intern)) return intern
     if (time) {
       return { ...intern, history: { ...intern.history, [todayKey]: time } }
     }
-    const { [todayKey]: _, ...rest } = intern.history
-    return { ...intern, history: rest }
+    return { ...intern, history: omitRecordKey(intern.history, todayKey) }
   })
 }
 
@@ -154,8 +163,7 @@ function syncHamzaToAttendance(attendance: AttendanceState, intern: InternRecord
       firstCheckInDate: attendance.firstCheckInDate ?? todayKey,
     }
   }
-  const { [todayKey]: _, ...restHistory } = attendance.history
-  return { ...attendance, checkedIn: false, checkInTime: null, history: restHistory }
+  return { ...attendance, checkedIn: false, checkInTime: null, history: omitRecordKey(attendance.history, todayKey) }
 }
 
 function generateMeetLink(): string {
@@ -174,50 +182,119 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }
     return d
   })
-  const [inbox, setInbox] = useState<InboxMessage[]>(initialInbox)
-  const [notifications, setNotifications] = useState<AppNotification[]>(initialNotifications)
-  const [tasks, setTasks] = useState<TaskItem[]>(initialTasks)
-  const [adminAllTasks, setAdminAllTasks] = useState<TaskItem[]>(seedAdminTasks)
-  const [internRoster, setInternRoster] = useState<InternRecord[]>(() =>
-    syncHamzaToRoster(loadInternRoster(), loadAttendance()),
-  )
-  const [adminMeetings, setAdminMeetings] = useState<AdminMeeting[]>(loadAdminMeetings)
+  const [inbox, setInbox] = useState<InboxMessage[]>([])
+  const [notifications, setNotifications] = useState<AppNotification[]>([])
+  const [tasks, setTasks] = useState<TaskItem[]>([])
+  const [adminAllTasks, setAdminAllTasks] = useState<TaskItem[]>([])
+  const [internRoster, setInternRoster] = useState<InternRecord[]>([])
+  const [adminMeetings, setAdminMeetings] = useState<AdminMeeting[]>([])
   const [adminAttendanceByEmail, setAdminAttendanceByEmail] = useState<Record<string, AttendanceState>>(loadAllAdminAttendance)
-  const [adminProjects, setAdminProjects] = useState<AdminProject[]>(() => loadJson(ADMIN_PROJECTS_KEY, []))
-  const [adminTrainingNotes, setAdminTrainingNotes] = useState<AdminTrainingNote[]>(() => loadJson(ADMIN_TRAINING_KEY, []))
-  const [adminCertificates, setAdminCertificates] = useState<AdminCertificate[]>(() => loadJson(ADMIN_CERTS_KEY, []))
-  const [knowledgeCategories, setKnowledgeCategories] = useState<KnowledgeCategory[]>(() =>
-    loadJson(ADMIN_KNOWLEDGE_KEY, DEFAULT_KNOWLEDGE_CATEGORIES),
-  )
-  const [peopleRegistry, setPeopleRegistry] = useState<PersonEntry[]>(loadPeopleRegistry)
-  const [activityLedger, setActivityLedger] = useState<LedgerEntry[]>(loadLedger)
+  // Supabase-owned state — start empty, hydrated from backend (not from localStorage)
+  const [adminProjects, setAdminProjects] = useState<AdminProject[]>([])
+  const [adminTrainingNotes, setAdminTrainingNotes] = useState<AdminTrainingNote[]>([])
+  const [adminCertificates, setAdminCertificates] = useState<AdminCertificate[]>([])
+  const [knowledgeCategories, setKnowledgeCategories] = useState<KnowledgeCategory[]>([])
+  const [peopleRegistry, setPeopleRegistry] = useState<PersonEntry[]>([])
+  const [activityLedger, setActivityLedger] = useState<LedgerEntry[]>([])
   const projectIdRef = useRef(1)
   const certIdRef = useRef(1)
+  const initialAttendanceRef = useRef(attendance)
   const [celebrating, setCelebrating] = useState(false)
   const [confettiActive, setConfettiActive] = useState(false)
   const celebrationTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const confettiTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const meetingIdRef = useRef(Math.max(0, ...seedMeetings.map((m) => m.id), ...loadAdminMeetings().map((m) => m.id)) + 1)
+  const meetingIdRef = useRef(Math.max(0, ...seedMeetings.map((m) => m.id)) + 1)
 
-  useDebouncedSave(attendance, saveAttendance)
-  useDebouncedSave(dailyProgress, saveDailyProgress)
-  useDebouncedSave(internRoster, saveInternRoster)
-  useDebouncedSave(adminMeetings, (v) => localStorage.setItem(ADMIN_MEETINGS_KEY, JSON.stringify(v)))
-  useDebouncedSave(adminAttendanceByEmail, saveAllAdminAttendance)
-  useDebouncedSave(adminProjects, (v) => localStorage.setItem(ADMIN_PROJECTS_KEY, JSON.stringify(v)))
-  useDebouncedSave(adminTrainingNotes, (v) => localStorage.setItem(ADMIN_TRAINING_KEY, JSON.stringify(v)))
-  useDebouncedSave(adminCertificates, (v) => localStorage.setItem(ADMIN_CERTS_KEY, JSON.stringify(v)))
-  useDebouncedSave(knowledgeCategories, (v) => localStorage.setItem(ADMIN_KNOWLEDGE_KEY, JSON.stringify(v)))
-  useDebouncedSave(peopleRegistry, savePeopleRegistry)
-  useDebouncedSave(activityLedger, saveLedger)
+  // Derive actor identity from authenticated user for ledger entries
+  const { adminProfile, roles } = useAuth()
+  const currentActorName = adminProfile?.name ?? 'Admin'
+  const currentActorRole: string = roles.includes('super_admin') ? 'Super Admin'
+    : roles.includes('coordinator') ? 'Coordinator'
+    : roles.includes('track_lead') ? 'Track Lead'
+    : roles.includes('trainer') ? 'Trainer'
+    : roles.includes('intern') ? 'Intern'
+    : 'Admin'
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function hydrateFromSupabase() {
+      const [
+        remoteAdminProjects,
+        remoteAdminTrainingNotes,
+        remoteAdminCertificates,
+        remoteKnowledgeCategories,
+        remoteActivityLedger,
+        remoteInternRoster,
+        remoteAdminMeetings,
+        remoteTasks,
+        remotePeopleRegistry,
+        remoteNotifications,
+      ] = await Promise.all([
+        loadBackendProjects(),
+        loadBackendTrainingNotes(),
+        loadBackendCertificates(),
+        loadBackendKnowledge(),
+        loadBackendLedger(),
+        loadBackendInternRoster(),
+        loadBackendMeetings(),
+        loadBackendTasks(),
+        loadBackendPeopleRegistry(),
+        loadBackendNotifications(),
+      ])
+
+      if (cancelled) return
+
+      if (remoteInternRoster) setInternRoster(syncHamzaToRoster(remoteInternRoster, initialAttendanceRef.current))
+      if (remoteAdminMeetings) {
+        setAdminMeetings(remoteAdminMeetings)
+        meetingIdRef.current = Math.max(meetingIdRef.current, ...remoteAdminMeetings.map((m) => m.id)) + 1
+      }
+      if (remoteAdminProjects) setAdminProjects(remoteAdminProjects)
+      if (remoteTasks) {
+        setTasks(remoteTasks)
+        setAdminAllTasks(remoteTasks)
+      }
+      if (remotePeopleRegistry) setPeopleRegistry(remotePeopleRegistry)
+      if (remoteNotifications) {
+        setNotifications(remoteNotifications.notifications)
+        if (remoteNotifications.inbox.length > 0) setInbox(remoteNotifications.inbox)
+      }
+      if (remoteAdminTrainingNotes) setAdminTrainingNotes(remoteAdminTrainingNotes)
+      if (remoteAdminCertificates) setAdminCertificates(remoteAdminCertificates)
+      if (remoteKnowledgeCategories) setKnowledgeCategories(remoteKnowledgeCategories)
+      if (remoteActivityLedger) setActivityLedger(remoteActivityLedger)
+    }
+
+    void hydrateFromSupabase()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Only persist intern-side state locally (offline resilience).
+  // All admin data (meetings, projects, training, certs, knowledge, ledger)
+  // is now owned by Supabase — do NOT write it back to localStorage.
+  useDebouncedSave(attendance, (v) => {
+    saveAttendance(v)
+  })
+  useDebouncedSave(dailyProgress, (v) => {
+    saveDailyProgress(v)
+  })
+  useDebouncedSave(adminAttendanceByEmail, (v) => {
+    saveAllAdminAttendance(v)
+  })
 
   const appendLedger = useCallback((entry: Omit<LedgerEntry, 'id' | 'timestamp'>) => {
-    setActivityLedger((prev) => [createLedgerEntry(entry), ...prev])
+    const ledgerEntry = createLedgerEntry(entry)
+    setActivityLedger((prev) => [ledgerEntry, ...prev])
+    void appendBackendLedger(entry)
   }, [])
 
   // Intern-only counts — never includes admin check-ins
   const checkedInInternCount = countPresentToday(internRoster)
-  const noCheckInsCount = TOTAL_INTERNS - checkedInInternCount
+  const noCheckInsCount = Math.max(0, internRoster.length - checkedInInternCount)
 
   const unreadTasks = useMemo(() => tasks.filter(isTaskUnread).length, [tasks])
   const tasksCompleted = useMemo(() => tasks.filter((t) => t.status === 'approved').length, [tasks])
@@ -269,11 +346,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }))
 
     setInternRoster((prev) =>
-      prev.map((intern) =>
-        intern.id === HAMZA_INTERN_ID
-          ? { ...intern, history: { ...intern.history, [dateKey]: time } }
-          : intern,
-      ),
+      prev.map((intern) => {
+        if (!isHamzaIntern(intern)) return intern
+        void toggleBackendAttendance(intern.id, dateKey, time, true)
+        return { ...intern, history: { ...intern.history, [dateKey]: time } }
+      }),
     )
 
     setDailyProgress((prev) => {
@@ -283,14 +360,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     })
 
     appendLedger({
-      actor: 'Hamza',
+      actor: currentActorName,
       actorRole: 'Intern',
       action: 'Checked in',
       category: 'check-in',
       detail: `Intern check-in at ${time}`,
     })
     triggerCelebration()
-  }, [evaluateDailyGoal, triggerCelebration, appendLedger])
+  }, [evaluateDailyGoal, triggerCelebration, appendLedger, currentActorName])
 
   const setInternAttendanceForDate = useCallback((internId: string, dateKey: string) => {
     const time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -299,8 +376,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (intern) {
         const marking = !intern.history[dateKey]
         appendLedger({
-          actor: 'Admin',
-          actorRole: 'Super Admin',
+          actor: currentActorName,
+          actorRole: currentActorRole,
           action: marking ? 'Marked present' : 'Marked absent',
           category: 'attendance',
           detail: `${intern.name} · ${dateKey}`,
@@ -309,18 +386,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       const updated = prev.map((i) => {
         if (i.id !== internId) return i
         if (i.history[dateKey]) {
-          const { [dateKey]: _, ...rest } = i.history
-          return { ...i, history: rest }
+          void toggleBackendAttendance(internId, dateKey, time, false)
+          return { ...i, history: omitRecordKey(i.history, dateKey) }
         }
+        void toggleBackendAttendance(internId, dateKey, time, true)
         return { ...i, history: { ...i.history, [dateKey]: time } }
       })
-      if (internId === HAMZA_INTERN_ID && dateKey === toDateKey(new Date())) {
-        const hamza = updated.find((i) => i.id === HAMZA_INTERN_ID)!
+      const hamza = updated.find(isHamzaIntern)
+      if (hamza && internId === hamza.id && dateKey === toDateKey(new Date())) {
         setAttendance((att) => syncHamzaToAttendance(att, hamza))
       }
       return updated
     })
-  }, [appendLedger])
+  }, [appendLedger, currentActorName, currentActorRole])
 
   const toggleInternAttendance = useCallback((internId: string) => {
     setInternAttendanceForDate(internId, toDateKey(new Date()))
@@ -344,6 +422,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
       setTasks((prev) => prev.map(updater))
       setAdminAllTasks((prev) => prev.map(updater))
+      const targetTask = tasks.find((task) => task.id === id) ?? adminAllTasks.find((task) => task.id === id)
+      void submitBackendTask(id, submission, targetTask?.assignee)
 
       setDailyProgress((prev) => {
         const todayKey = toDateKey(new Date())
@@ -352,7 +432,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       })
 
       appendLedger({
-        actor: 'Hamza',
+        actor: currentActorName,
         actorRole: 'Intern',
         action: 'Submitted task',
         category: 'task',
@@ -360,14 +440,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       })
       triggerCelebration()
     },
-    [evaluateDailyGoal, triggerCelebration, appendLedger],
+    [evaluateDailyGoal, triggerCelebration, appendLedger, tasks, adminAllTasks, currentActorName],
   )
 
   const markTaskRead = useCallback((id: string) => {
     const updater = (t: TaskItem) => (t.id === id && !t.read ? { ...t, read: true } : t)
     setTasks((prev) => prev.map(updater))
     setAdminAllTasks((prev) => prev.map(updater))
-  }, [])
+    const targetTask = tasks.find((task) => task.id === id) ?? adminAllTasks.find((task) => task.id === id)
+    void markBackendTaskRead(id, targetTask?.assignee)
+  }, [adminAllTasks, tasks])
 
   const reviewTaskStatus = useCallback((id: string, status: 'needs_revision' | 'approved') => {
     let taskTitle = ''
@@ -378,14 +460,15 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }
     setTasks((prev) => prev.map(updater))
     setAdminAllTasks((prev) => prev.map(updater))
+    void reviewBackendTask(id, status)
     appendLedger({
-      actor: 'Admin',
-      actorRole: 'Super Admin',
+      actor: currentActorName,
+      actorRole: currentActorRole,
       action: status === 'approved' ? 'Approved task' : 'Requested revision',
       category: 'task',
       detail: taskTitle || id,
     })
-  }, [appendLedger])
+  }, [appendLedger, currentActorName, currentActorRole])
 
   const createAdminMeeting = useCallback((input: CreateMeetingInput) => {
     const id = meetingIdRef.current++
@@ -403,14 +486,23 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       status: 'scheduled',
     }
     setAdminMeetings((prev) => [meeting, ...prev])
+    void createBackendMeeting({
+      title: input.title,
+      description: input.description,
+      date: input.date,
+      time: input.time,
+      meetLink,
+      recipientLabel: input.recipientLabel,
+      recipientIds: input.recipientIds,
+    })
     appendLedger({
-      actor: 'Admin',
-      actorRole: 'Super Admin',
+      actor: currentActorName,
+      actorRole: currentActorRole,
       action: 'Scheduled meeting',
       category: 'meeting',
       detail: `${input.title} · ${input.recipientLabel}`,
     })
-  }, [appendLedger])
+  }, [appendLedger, currentActorName, currentActorRole])
 
   const adminCheckIn = useCallback((email: string) => {
     const key = email.trim().toLowerCase()
@@ -419,22 +511,22 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       return { ...prev, [key]: adminCheckInRecord(key, current) }
     })
     appendLedger({
-      actor: key.split('@')[0],
-      actorRole: 'Admin',
+      actor: currentActorName,
+      actorRole: currentActorRole,
       action: 'Admin check-in',
       category: 'check-in',
       detail: 'Admin checked in (not counted in intern metrics)',
     })
     triggerCelebration()
-  }, [triggerCelebration, appendLedger])
+  }, [triggerCelebration, appendLedger, currentActorName, currentActorRole])
 
   const setPersonRole = useCallback((personId: string, role: AppRole) => {
     setPeopleRegistry((prev) => {
       const person = prev.find((p) => p.id === personId)
       if (person && person.role !== role) {
         appendLedger({
-          actor: 'Admin',
-          actorRole: 'Super Admin',
+          actor: currentActorName,
+          actorRole: currentActorRole,
           action: 'Updated role',
           category: 'role',
           detail: `${person.name} → ${role}`,
@@ -442,15 +534,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       }
       return updatePersonRole(prev, personId, role)
     })
-  }, [appendLedger])
+    void updateBackendPersonRole(personId, role)
+  }, [appendLedger, currentActorName, currentActorRole])
 
   const setPersonDepartment = useCallback((personId: string, department: InternDepartment | null) => {
     setPeopleRegistry((prev) => {
       const person = prev.find((p) => p.id === personId)
       if (person && person.department !== department) {
         appendLedger({
-          actor: 'Admin',
-          actorRole: 'Super Admin',
+          actor: currentActorName,
+          actorRole: currentActorRole,
           action: 'Updated department',
           category: 'role',
           detail: `${person.name} → ${department ?? 'Unassigned'}`,
@@ -458,7 +551,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       }
       return updatePersonDepartment(prev, personId, department)
     })
-  }, [appendLedger])
+  }, [appendLedger, currentActorName, currentActorRole])
 
   const setOwnAdminRole = useCallback((email: string, role: AppRole) => {
     const key = email.trim().toLowerCase()
@@ -476,17 +569,22 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       createdAt: new Date().toISOString(),
     }
     setAdminProjects((prev) => [project, ...prev])
+    void createBackendProject(title, description, departments).then((saved) => {
+      if (!saved) return
+      setAdminProjects((prev) => prev.map((item) => (item.id === project.id ? saved : item)))
+    })
     appendLedger({
-      actor: 'Admin',
-      actorRole: 'Super Admin',
+      actor: currentActorName,
+      actorRole: currentActorRole,
       action: 'Created project',
       category: 'project',
       detail: title,
     })
-  }, [appendLedger])
+  }, [appendLedger, currentActorName, currentActorRole])
 
   const deleteAdminProject = useCallback((id: string) => {
     setAdminProjects((prev) => prev.filter((p) => p.id !== id))
+    void deleteBackendProject(id)
   }, [])
 
   const publishTrainingNote = useCallback((field: string, content: string) => {
@@ -497,14 +595,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       publishedAt: new Date().toISOString(),
     }
     setAdminTrainingNotes((prev) => [note, ...prev])
+    void publishBackendTrainingNote(field, content).then((saved) => {
+      if (!saved) return
+      setAdminTrainingNotes((prev) => prev.map((item) => (item.id === note.id ? saved : item)))
+    })
     appendLedger({
-      actor: 'Admin',
-      actorRole: 'Super Admin',
+      actor: currentActorName,
+      actorRole: currentActorRole,
       action: 'Published training note',
       category: 'training',
       detail: `${field}: ${content.slice(0, 80)}${content.length > 80 ? '…' : ''}`,
     })
-  }, [appendLedger])
+  }, [appendLedger, currentActorName, currentActorRole])
 
   const issueCertificate = useCallback((internId: string, internName: string, description: string) => {
     const cert: AdminCertificate = {
@@ -516,31 +618,61 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       certificateCode: `AV-${Date.now().toString(36).toUpperCase()}`,
     }
     setAdminCertificates((prev) => [cert, ...prev])
+    void issueBackendCertificate(internId, description, cert.certificateCode)
     appendLedger({
-      actor: 'Admin',
-      actorRole: 'Super Admin',
+      actor: currentActorName,
+      actorRole: currentActorRole,
       action: 'Issued certificate',
       category: 'certificate',
       detail: `${internName} · ${description.slice(0, 60)}`,
     })
     return cert
-  }, [appendLedger])
+  }, [appendLedger, currentActorName, currentActorRole])
 
   const addKnowledgeLink = useCallback((categoryId: string, type: KnowledgeLinkType, title: string, url: string) => {
     const link: KnowledgeLink = { id: `link-${Date.now()}`, type, title, url }
+    const categoryName = knowledgeCategories.find((cat) => cat.id === categoryId)?.name ?? categoryId
     setKnowledgeCategories((prev) =>
       prev.map((cat) =>
         cat.id === categoryId ? { ...cat, links: [...cat.links, link] } : cat,
       ),
     )
+    void addBackendKnowledgeLink(categoryName, type, title, url).then((savedId) => {
+      if (!savedId) return
+      setKnowledgeCategories((prev) =>
+        prev.map((cat) =>
+          cat.id === categoryId
+            ? { ...cat, links: cat.links.map((item) => (item.id === link.id ? { ...item, id: savedId } : item)) }
+            : cat,
+        ),
+      )
+    })
     appendLedger({
-      actor: 'Admin',
-      actorRole: 'Super Admin',
+      actor: currentActorName,
+      actorRole: currentActorRole,
       action: 'Added knowledge link',
       category: 'knowledge',
       detail: title,
     })
-  }, [appendLedger])
+  }, [appendLedger, currentActorName, currentActorRole, knowledgeCategories])
+
+  const deleteKnowledgeLink = useCallback((categoryId: string, linkId: string) => {
+    const category = knowledgeCategories.find((cat) => cat.id === categoryId)
+    const link = category?.links.find((item) => item.id === linkId)
+    setKnowledgeCategories((prev) =>
+      prev.map((cat) =>
+        cat.id === categoryId ? { ...cat, links: cat.links.filter((item) => item.id !== linkId) } : cat,
+      ),
+    )
+    void deleteBackendKnowledgeLink(linkId)
+    appendLedger({
+      actor: currentActorName,
+      actorRole: currentActorRole,
+      action: 'Deleted knowledge link',
+      category: 'knowledge',
+      detail: link?.title ?? linkId,
+    })
+  }, [appendLedger, currentActorName, currentActorRole, knowledgeCategories])
 
   const markInboxRead = useCallback(() => {
     setInbox((prev) => prev.map((m) => ({ ...m, unread: false })))
@@ -549,10 +681,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const markNotificationRead = useCallback(
     (id: string) => {
       setNotifications((prev) => {
-        const target = prev.find((n) => n.id === id)
-        if (target?.type === 'inbox') markInboxRead()
-        return prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-      })
+      const target = prev.find((n) => n.id === id)
+      if (target?.type === 'inbox') markInboxRead()
+      void markBackendNotificationRead(id)
+      return prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+    })
     },
     [markInboxRead],
   )
@@ -560,6 +693,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const markAllNotificationsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
     markInboxRead()
+    void markAllBackendNotificationsRead()
   }, [markInboxRead])
 
   const unreadNotificationCount = notifications.filter((n) => !n.read).length
@@ -603,6 +737,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       issueCertificate,
       knowledgeCategories,
       addKnowledgeLink,
+      deleteKnowledgeLink,
       peopleRegistry,
       setPersonRole,
       setPersonDepartment,
@@ -616,7 +751,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setInternAttendanceForDate, noCheckInsCount, checkedInInternCount, adminAllTasks, adminMeetings,
       createAdminMeeting, adminAttendanceByEmail, adminCheckIn, adminProjects, createAdminProject,
       deleteAdminProject, adminTrainingNotes, publishTrainingNote, adminCertificates, issueCertificate,
-      knowledgeCategories, addKnowledgeLink, peopleRegistry, setPersonRole, setPersonDepartment,
+      knowledgeCategories, addKnowledgeLink, deleteKnowledgeLink, peopleRegistry, setPersonRole, setPersonDepartment,
       setOwnAdminRole, activityLedger,
     ],
   )

@@ -4,6 +4,7 @@ import type { AdminMeeting } from '../data/mockData'
 import type {
   AdminCertificate, AdminProject, AdminTrainingNote, KnowledgeCategory, KnowledgeLinkType, ProjectDepartment,
 } from '../data/adminContent'
+import { DEFAULT_KNOWLEDGE_CATEGORIES } from '../data/adminContent'
 import type { LedgerEntry } from '../utils/ledger'
 import type { TaskItem, TaskStatus, TaskSubmission } from '../data/projects'
 import type { AppNotification, InboxMessage } from '../data/mockData'
@@ -247,11 +248,12 @@ export async function loadBackendKnowledge(): Promise<KnowledgeCategory[] | null
   const categories = new Map<string, KnowledgeCategory>()
   for (const row of data ?? []) {
     if (!categories.has(row.category)) {
+      const defaultCat = DEFAULT_KNOWLEDGE_CATEGORIES.find((c) => c.name.toLowerCase() === row.category.toLowerCase())
       categories.set(row.category, {
-        id: row.category.toLowerCase().replace(/\s+/g, '-'),
+        id: defaultCat?.id ?? row.category.toLowerCase().replace(/\s+/g, '-'),
         name: row.category,
-        description: '',
-        accent: 'from-teal-500 to-cyan-600',
+        description: defaultCat?.description ?? '',
+        accent: defaultCat?.accent ?? 'from-teal-500 to-cyan-600',
         links: [],
       })
     }

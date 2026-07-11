@@ -40,6 +40,7 @@ export function AdminUsersPage() {
 
   const [users, setUsers] = useState<PendingUserRecord[]>([])
   const [loading, setLoading] = useState(true)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   if (!isCoordinator) {
     return <Navigate to="/admin" replace />
@@ -55,9 +56,16 @@ export function AdminUsersPage() {
 
   const loadUsers = async () => {
     setLoading(true)
-    const data = await loadBackendPendingUsers()
-    if (data) setUsers(data)
-    setLoading(false)
+    setErrorMsg(null)
+    try {
+      const data = await loadBackendPendingUsers()
+      if (data) setUsers(data)
+    } catch (err) {
+      setErrorMsg('Failed to fetch pending users. Please try again later.')
+      console.error(err)
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -65,19 +73,37 @@ export function AdminUsersPage() {
   }, [])
 
   const handleApprove = async (id: string) => {
-    const role = selectedRoles[id] || 'Intern'
+    const role = selectedRoles[id] || APP_ROLES[0]
+    const previousUsers = [...users]
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, status: 'approved' } : u)))
-    const ok = await approveBackendUser(id, role)
-    if (!ok) void loadUsers()
+    setErrorMsg(null)
+    
+    try {
+      const ok = await approveBackendUser(id, role)
+      if (!ok) throw new Error('Backend approval failed')
+    } catch (err) {
+      setUsers(previousUsers)
+      setErrorMsg('Failed to approve user. Please check your connection and try again.')
+      console.error(err)
+    }
   }
 
   const handleReject = async (id: string) => {
     const reason = rejectReason.trim() || 'Access declined.'
+    const previousUsers = [...users]
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, status: 'rejected', rejectionReason: reason } : u)))
     setRejectingId(null)
     setRejectReason('')
-    const ok = await rejectBackendUser(id, reason)
-    if (!ok) void loadUsers()
+    setErrorMsg(null)
+    
+    try {
+      const ok = await rejectBackendUser(id, reason)
+      if (!ok) throw new Error('Backend rejection failed')
+    } catch (err) {
+      setUsers(previousUsers)
+      setErrorMsg('Failed to reject user. Please check your connection and try again.')
+      console.error(err)
+    }
   }
 
   return (
@@ -97,7 +123,13 @@ export function AdminUsersPage() {
         </button>
       </div>
 
-      {users.length === 0 && !loading ? (
+      {errorMsg && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">
+          {errorMsg}
+        </div>
+      )}
+
+      {users.length === 0 && !loading && !errorMsg ? (
         <div className="dashboard-card p-16 text-center">
           <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
             <UserCheck className="w-8 h-8 text-slate-400" />

@@ -220,31 +220,32 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     let cancelled = false
 
     async function hydrateFromSupabase() {
-      const [
-        remoteAdminProjects,
-        remoteAdminTrainingNotes,
-        remoteAdminCertificates,
-        remoteKnowledgeCategories,
-        remoteActivityLedger,
-        remoteInternRoster,
-        remoteAdminMeetings,
-        remoteTasks,
-        remotePeopleRegistry,
-        remoteNotifications,
-      ] = await Promise.all([
-        loadBackendProjects(),
-        loadBackendTrainingNotes(),
-        loadBackendCertificates(),
-        loadBackendKnowledge(),
-        loadBackendLedger(),
-        loadBackendInternRoster(),
-        loadBackendMeetings(),
-        loadBackendTasks(),
-        loadBackendPeopleRegistry(),
-        loadBackendNotifications(),
-      ])
+      try {
+        const [
+          remoteAdminProjects,
+          remoteAdminTrainingNotes,
+          remoteAdminCertificates,
+          remoteKnowledgeCategories,
+          remoteActivityLedger,
+          remoteInternRoster,
+          remoteAdminMeetings,
+          remoteTasks,
+          remotePeopleRegistry,
+          remoteNotifications,
+        ] = await Promise.all([
+          loadBackendProjects(),
+          loadBackendTrainingNotes(),
+          loadBackendCertificates(),
+          loadBackendKnowledge(),
+          loadBackendLedger(),
+          loadBackendInternRoster(),
+          loadBackendMeetings(),
+          loadBackendTasks(),
+          loadBackendPeopleRegistry(),
+          loadBackendNotifications(),
+        ])
 
-      if (cancelled) return
+        if (cancelled) return
 
       if (remoteInternRoster) setInternRoster(syncHamzaToRoster(remoteInternRoster, initialAttendanceRef.current))
       if (remoteAdminMeetings) {
@@ -270,6 +271,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           : DEFAULT_KNOWLEDGE_CATEGORIES,
       )
       if (remoteActivityLedger) setActivityLedger(remoteActivityLedger)
+      } catch (err) {
+        console.error('Failed to hydrate AppDataContext from Supabase:', err)
+      }
     }
 
     void hydrateFromSupabase()

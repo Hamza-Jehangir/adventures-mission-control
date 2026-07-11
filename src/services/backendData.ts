@@ -53,21 +53,27 @@ export async function loadBackendInternRoster(): Promise<InternRecord[] | null> 
     console.warn('Supabase attendance load failed:', attendanceError.message)
   }
 
-  return (interns ?? []).map((intern) => {
-    const history: Record<string, string> = {}
-    for (const row of attendance ?? []) {
-      if (row.intern_id === intern.id && row.date_key && row.check_in_time) {
-        history[row.date_key] = row.check_in_time
+  const attendanceMap = new Map<string, Record<string, string>>()
+  
+  // Single pass to build the hash map
+  for (const row of attendance ?? []) {
+    if (row.intern_id && row.date_key && row.check_in_time) {
+      if (!attendanceMap.has(row.intern_id)) {
+        attendanceMap.set(row.intern_id, {})
       }
+      attendanceMap.get(row.intern_id)![row.date_key] = row.check_in_time
     }
+  }
 
+  // Single pass to construct the final array
+  return (interns ?? []).map((intern) => {
     return {
       id: intern.id,
       name: intern.full_name,
       initials: intern.initials ?? initials(intern.full_name),
       email: intern.email ?? undefined,
       userId: intern.user_id ?? undefined,
-      history,
+      history: attendanceMap.get(intern.id) ?? {},
     }
   })
 }

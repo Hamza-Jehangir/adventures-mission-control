@@ -4,7 +4,7 @@ import {
 import { getAdminProfile, isAdminEmail, type AdminProfile } from '../data/adminConfig'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
-export type BackendRole = 'super_admin' | 'coordinator' | 'track_lead' | 'trainer' | 'intern' | 'viewer'
+export type BackendRole = 'super_admin' | 'admin' | 'team_member' | 'management_trainee'
 export type ProfileStatus = 'pending' | 'approved' | 'rejected'
 
 interface AuthUser {
@@ -62,11 +62,11 @@ function isValidEmail(email: string): boolean {
 }
 
 function roleIsAdmin(roles: BackendRole[]): boolean {
-  return roles.includes('super_admin') || roles.includes('coordinator')
+  return roles.includes('super_admin') || roles.includes('admin')
 }
 
 function roleIsStaff(roles: BackendRole[]): boolean {
-  return roles.some((role) => ['super_admin', 'coordinator', 'track_lead', 'trainer'].includes(role))
+  return roles.some((role) => ['super_admin', 'admin', 'team_member'].includes(role))
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

@@ -12,20 +12,16 @@ import type { AppRole, InternDepartment, PersonEntry } from '../data/roles'
 
 const ROLE_LABELS: Record<string, AppRole> = {
   super_admin: 'Super Admin',
-  coordinator: 'Coordinator',
-  track_lead: 'Track Lead',
-  trainer: 'Trainer',
-  intern: 'Intern',
-  viewer: 'Viewer',
+  admin: 'Admin',
+  team_member: 'Team Member',
+  management_trainee: 'Management Trainee',
 }
 
 const ROLE_VALUES: Record<AppRole, string> = {
   'Super Admin': 'super_admin',
-  Coordinator: 'coordinator',
-  'Track Lead': 'track_lead',
-  Trainer: 'trainer',
-  Intern: 'intern',
-  Viewer: 'viewer',
+  'Admin': 'admin',
+  'Team Member': 'team_member',
+  'Management Trainee': 'management_trainee',
 }
 
 function initials(name: string): string {
@@ -586,6 +582,131 @@ export async function updateBackendApplicationStatus(id: string, status: Applica
   }
 
   return true
+}
+
+export async function createBackendTask(
+  title: string,
+  description: string,
+  assigneeName: string,
+  projectId?: string,
+) {
+  if (!isSupabaseConfigured || !supabase) return null
+
+  // Look up intern row by full_name
+  const { data: internRow, error: internError } = await supabase
+    .from('interns')
+    .select('id')
+    .ilike('full_name', assigneeName.trim())
+    .limit(1)
+    .maybeSingle()
+
+  if (internError) {
+    console.warn('Intern lookup failed:', internError.message)
+  }
+
+  const { data: task, error: taskError } = await supabase
+    .from('tasks')
+    .insert({ title, description: description || null, project_id: projectId || null })
+    .select('id, title, description, status, priority, due_at, created_at')
+    .single()
+
+  if (taskError || !task) {
+    throw new Error(`Task creation failed: ${taskError?.message}`)
+  }
+
+  if (internRow?.id) {
+    const { error: assignError } = await supabase
+      .from('task_assignments')
+      .insert({ task_id: task.id, intern_id: internRow.id })
+
+    if (assignError) {
+      console.warn('Task assignment failed:', assignError.message)
+    }
+  } else {
+    console.warn(`No intern found with name "${assigneeName}" — task created unassigned.`)
+  }
+
+  return task
+}
+
+export async function fetchTaskComments(taskId: string) {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase
+    .from('task_comments')
+    .select(`
+      id, body, created_at,
+      profiles:author_id(full_name)
+    `)
+    .eq('task_id', taskId)
+    .order('created_at', { ascending: true })
+
+  if (error) {
+    console.warn('Task comments load failed:', error.message)
+    return []
+  }
+  return data
+}
+
+export async function postTaskComment(taskId: string, body: string) {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data: user } = await supabase.auth.getUser()
+  if (!user.user) return null
+
+  const { data, error } = await supabase
+    .from('task_comments')
+    .insert({ task_id: taskId, author_id: user.user.id, body })
+    .select(`
+      id, body, created_at,
+      profiles:author_id(full_name)
+    `)
+    .single()
+
+  if (error) throw new Error(error.message)
+  return data
+}
+
+export async function fetchTaskAttachments(taskId: string) {
+  if (!isSupabaseConfigured || !supabase) return []
+  const { data, error } = await supabase
+    .from('task_attachments')
+    .select(`
+      id, file_name, file_size, file_url, uploaded_at,
+      profiles:uploader_id(full_name)
+    `)
+    .eq('task_id', taskId)
+    .order('uploaded_at', { ascending: false })
+
+  if (error) {
+    console.warn('Task attachments load failed:', error.message)
+    return []
+  }
+  return data
+}
+
+export async function uploadTaskAttachment(taskId: string, file: File) {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data: user } = await supabase.auth.getUser()
+  if (!user.user) return null
+
+  // Simulating an upload if no storage bucket is provided, or actually upload if there is one.
+  // For now we will just store the metadata as a mock since there's no storage configured.
+  const { data, error } = await supabase
+    .from('task_attachments')
+    .insert({
+      task_id: taskId,
+      uploader_id: user.user.id,
+      file_name: file.name,
+      file_size: file.size,
+      file_url: URL.createObjectURL(file), // Local mock URL
+    })
+    .select(`
+      id, file_name, file_size, file_url, uploaded_at,
+      profiles:uploader_id(full_name)
+    `)
+    .single()
+
+  if (error) throw new Error(error.message)
+  return data
 }
 
 type BackendTaskRow = {

@@ -40,6 +40,7 @@ import {
   appendBackendLedger,
   createBackendMeeting,
   createBackendProject,
+  createBackendTask,
   deleteBackendKnowledgeLink,
   deleteBackendProject,
   issueBackendCertificate,
@@ -92,7 +93,8 @@ interface AppDataContextValue {
   metrics: MetricsState
   tasks: TaskItem[]
   submitTask: (id: string, submission: Omit<TaskSubmission, 'submittedAt'>) => void
-  reviewTaskStatus: (id: string, status: 'needs_revision' | 'approved') => void
+  createAdminTask: (title: string, description: string, assigneeName: string, projectId?: string) => Promise<void>
+  updateTaskStatus: (id: string, status: TaskStatus) => void
   markTaskRead: (id: string) => void
   celebrating: boolean
   confettiActive: boolean
@@ -543,24 +545,112 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     void markBackendTaskRead(id, targetTask?.assignee)
   }, [adminAllTasks, tasks])
 
-  const reviewTaskStatus = useCallback((id: string, status: 'needs_revision' | 'approved') => {
+  const updateTaskStatus = useCallback(async (id: string, status: TaskStatus) => {
     let taskTitle = ''
-    const updater = (t: TaskItem) => {
+    let previousStatus: TaskStatus | null = null
+
+    const captureUpdater = (t: TaskItem) => {
       if (t.id !== id) return t
       taskTitle = t.title
+      previousStatus = t.status
       return { ...t, status, read: true }
     }
-    setTasks((prev) => prev.map(updater))
-    setAdminAllTasks((prev) => prev.map(updater))
-    void reviewBackendTask(id, status)
+
+    setTasks((prev) => prev.map(captureUpdater))
+    setAdminAllTasks((prev) => prev.map(captureUpdater))
+
+    try {
+      await reviewBackendTask(id, status)
+    } catch (err) {
+      // Rollback to the previous status on DB/network failure
+      const revert = (t: TaskItem) =>
+        t.id === id && previousStatus !== null ? { ...t, status: previousStatus } : t
+      setTasks((prev) => prev.map(revert))
+      setAdminAllTasks((prev) => prev.map(revert))
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      window.alert(`Status update failed — reverted. Error: ${msg}`)
+      return
+    }
+
     appendLedger({
       actor: currentActorName,
       actorRole: currentActorRole,
-      action: status === 'approved' ? 'Approved task' : 'Requested revision',
+      action: `Moved task to ${status}`,
       category: 'task',
       detail: taskTitle || id,
     })
   }, [appendLedger, currentActorName, currentActorRole])
+
+  const createAdminTask = useCallback(async (
+    title: string,
+    description: string,
+    assigneeName: string,
+    projectId?: string,
+  ) => {
+    // Resolve project title from local state immediately (for offline / pre-DB path)
+    const projectTitle = projectId
+      ? (adminProjects.find((p) => p.id === projectId)?.title ?? 'General')
+      : 'General'
+
+    // Build an optimistic TaskItem to instantly update the UI
+    const optimisticTask: TaskItem = {
+      id: `temp-${Date.now()}`,
+      project: projectTitle,
+      title,
+      status: 'not_started',
+      priority: 'medium',
+      due: undefined,
+      read: true,
+      assignee: assigneeName,
+      description: description || undefined,
+    }
+
+    // Immediately push to both state arrays so counters update without a refresh
+    setAdminAllTasks((prev) => [optimisticTask, ...prev])
+    setTasks((prev) => [optimisticTask, ...prev])
+
+    try {
+      const newTask = await createBackendTask(title, description, assigneeName, projectId)
+      if (newTask) {
+        // Replace the optimistic entry with the real DB row (preserving sort order)
+        const realTask: TaskItem = {
+          id: newTask.id,
+          project: projectTitle,
+          title: newTask.title,
+          status: (newTask.status as TaskStatus) ?? 'not_started',
+          priority: (newTask.priority as TaskItem['priority']) ?? 'medium',
+          due: newTask.due_at
+            ? new Date(newTask.due_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+            : undefined,
+          read: true,
+          assignee: assigneeName,
+          description: newTask.description || undefined,
+        }
+        setAdminAllTasks((prev) =>
+          prev.map((t) => (t.id === optimisticTask.id ? realTask : t))
+        )
+        setTasks((prev) =>
+          prev.map((t) => (t.id === optimisticTask.id ? realTask : t))
+        )
+      }
+    } catch (err) {
+      // On DB failure, roll back the optimistic entry
+      const rollback = (prev: TaskItem[]) => prev.filter((t) => t.id !== optimisticTask.id)
+      setAdminAllTasks(rollback)
+      setTasks(rollback)
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      window.alert(`Task creation failed: ${msg}`)
+      return
+    }
+
+    appendLedger({
+      actor: currentActorName,
+      actorRole: currentActorRole,
+      action: 'Created task',
+      category: 'task',
+      detail: `${title} → ${assigneeName}`,
+    })
+  }, [adminProjects, currentActorRole, currentActorName, appendLedger])
 
   const createAdminMeeting = useCallback((input: CreateMeetingInput) => {
     const id = meetingIdRef.current++
@@ -803,7 +893,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       metrics,
       tasks,
       submitTask,
-      reviewTaskStatus,
+      createAdminTask,
+      updateTaskStatus,
       markTaskRead,
       celebrating,
       confettiActive,
@@ -838,7 +929,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }),
     [
       attendance, checkIn, inbox, notifications, unreadNotificationCount, unreadInboxCount,
-      metrics, tasks, submitTask, reviewTaskStatus, markTaskRead, celebrating, confettiActive, dailyGoalComplete,
+      metrics, tasks, submitTask, createAdminTask,
+      updateTaskStatus, markTaskRead, celebrating, confettiActive, dailyGoalComplete,
       markNotificationRead, markAllNotificationsRead, internRoster, toggleInternAttendance,
       setInternAttendanceForDate, noCheckInsCount, checkedInInternCount, adminAllTasks, adminMeetings,
       createAdminMeeting, adminAttendanceByEmail, adminCheckIn, adminProjects, createAdminProject,

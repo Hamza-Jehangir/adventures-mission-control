@@ -3,15 +3,17 @@ create extension if not exists pgcrypto;
 do $$ begin
   create type public.app_role as enum (
     'super_admin',
-    'coordinator',
-    'track_lead',
-    'trainer',
-    'intern',
-    'viewer'
+    'admin',
+    'team_member',
+    'management_trainee'
   );
 exception
   when duplicate_object then null;
 end $$;
+
+do $$ begin alter type public.app_role add value 'admin'; exception when duplicate_object then null; end $$;
+do $$ begin alter type public.app_role add value 'team_member'; exception when duplicate_object then null; end $$;
+do $$ begin alter type public.app_role add value 'management_trainee'; exception when duplicate_object then null; end $$;
 
 do $$ begin
   create type public.profile_status as enum (
@@ -177,6 +179,24 @@ create table if not exists public.task_reviews (
   status public.task_status not null,
   comment text,
   reviewed_at timestamptz not null default now()
+);
+
+create table if not exists public.task_comments (
+  id uuid primary key default gen_random_uuid(),
+  task_id uuid not null references public.tasks(id) on delete cascade,
+  author_id uuid references public.profiles(id) on delete set null,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.task_attachments (
+  id uuid primary key default gen_random_uuid(),
+  task_id uuid not null references public.tasks(id) on delete cascade,
+  uploader_id uuid references public.profiles(id) on delete set null,
+  file_name text not null,
+  file_size integer not null,
+  file_url text,
+  uploaded_at timestamptz not null default now()
 );
 
 create table if not exists public.attendance (

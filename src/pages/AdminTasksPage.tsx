@@ -1,5 +1,6 @@
 import { useMemo, useState, useCallback, type ReactNode } from 'react'
-import { ChevronDown, Calendar, Flag, LayoutGrid, Table2, ExternalLink } from 'lucide-react'
+import { ChevronDown, Calendar, Flag, LayoutGrid, Table2, ExternalLink, Plus } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/TopBar'
 import {
   organizations,
@@ -189,7 +190,24 @@ export function AdminTasksPage() {
   const [collapsed, setCollapsed] = useState<Record<TaskStatus, boolean>>(() =>
     Object.fromEntries(TASK_STATUS_GROUPS.map((g) => [g.key, !g.defaultOpen])) as Record<TaskStatus, boolean>,
   )
-  const { adminAllTasks, reviewTaskStatus } = useAppData()
+  const [showCreateForm, setShowCreateForm] = useState(false)
+  const [createTitle, setCreateTitle] = useState('')
+  const [createDesc, setCreateDesc] = useState('')
+  const [createAssignee, setCreateAssignee] = useState('')
+  const [createProject, setCreateProject] = useState('')
+
+  const { adminAllTasks, updateTaskStatus, createAdminTask, internRoster, adminProjects } = useAppData()
+
+  const handleCreateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!createTitle || !createAssignee) return
+    await createAdminTask(createTitle, createDesc, createAssignee, createProject || undefined)
+    setCreateTitle('')
+    setCreateDesc('')
+    setCreateAssignee('')
+    setCreateProject('')
+    setShowCreateForm(false)
+  }
 
   const taskCountByOrg = useMemo(() => {
     const map: Record<string, number> = {}
@@ -234,6 +252,23 @@ export function AdminTasksPage() {
       </div>
 
       <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowCreateForm(v => !v)}
+            className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Create Task
+          </button>
+          <Link
+            to="/admin/projects"
+            className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Create Project
+          </Link>
+        </div>
         <div className="dashboard-card p-1 flex gap-1">
           <button
             type="button"
@@ -257,6 +292,61 @@ export function AdminTasksPage() {
           </button>
         </div>
       </div>
+
+      {showCreateForm && (
+        <form onSubmit={handleCreateSubmit} className="dashboard-card p-5 space-y-4">
+          <h3 className="font-semibold text-slate-900 dark:text-white">New Task</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">Title</label>
+              <input
+                type="text"
+                value={createTitle}
+                onChange={e => setCreateTitle(e.target.value)}
+                required
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg text-sm"
+                placeholder="Task title..."
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">Project (Optional)</label>
+              <select
+                value={createProject}
+                onChange={e => setCreateProject(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg text-sm"
+              >
+                <option value="">None (Standalone)</option>
+                {adminProjects.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </select>
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">Assignee</label>
+              <select
+                value={createAssignee}
+                onChange={e => setCreateAssignee(e.target.value)}
+                required
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg text-sm"
+              >
+                <option value="">Select Assignee...</option>
+                {internRoster.map(intern => <option key={intern.id} value={intern.name}>{intern.name}</option>)}
+              </select>
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">Description (Optional)</label>
+              <textarea
+                value={createDesc}
+                onChange={e => setCreateDesc(e.target.value)}
+                rows={2}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg text-sm"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setShowCreateForm(false)} className="px-4 py-2 text-sm text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">Cancel</button>
+            <button type="submit" className="px-4 py-2 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg transition-colors">Create</button>
+          </div>
+        </form>
+      )}
 
       <div className="dashboard-card p-4">
         <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase mb-3">Organizations</p>
@@ -320,7 +410,7 @@ export function AdminTasksPage() {
       <AdminTaskReviewPanel
         task={reviewTask}
         onClose={() => setReviewTask(null)}
-        onReview={reviewTaskStatus}
+        onReview={updateTaskStatus}
       />
     </div>
   )

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Navigate } from 'react-router-dom'
 import { CheckCircle2, Clock, RefreshCw, UserCheck, UserX, XCircle } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 import { PageHeader } from '../components/TopBar'
 import {
   approveBackendUser,
@@ -33,8 +35,15 @@ function StatusIcon({ status }: { status: PendingUserRecord['status'] }) {
 }
 
 export function AdminUsersPage() {
+  const { roles } = useAuth()
+  const isCoordinator = roles.includes('super_admin') || roles.includes('coordinator')
+
   const [users, setUsers] = useState<PendingUserRecord[]>([])
   const [loading, setLoading] = useState(true)
+
+  if (!isCoordinator) {
+    return <Navigate to="/admin" replace />
+  }
   const [rejectingId, setRejectingId] = useState<string | null>(null)
   const [rejectReason, setRejectReason] = useState('')
   const [selectedRoles, setSelectedRoles] = useState<Record<string, AppRole>>({})

@@ -294,7 +294,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
             void loadBackendKnowledge().then((data) => {
               if (data) setKnowledgeCategories(data.length > 0 ? data : DEFAULT_KNOWLEDGE_CATEGORIES)
             })
-          } else if (table === 'training_notes') {
+          } else if (table === 'training_modules') {
             void loadBackendTrainingNotes().then((data) => {
               if (data) setAdminTrainingNotes(data)
             })
@@ -313,7 +313,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
                 setAdminAllTasks(data)
               }
             })
-          } else if (table === 'ledger') {
+          } else if (table === 'activity_ledger') {
             void loadBackendLedger().then((data) => {
               if (data) setActivityLedger(data)
             })

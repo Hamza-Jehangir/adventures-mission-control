@@ -9,11 +9,11 @@ begin;
     public.profiles,
     public.user_roles,
     public.kb_articles,
-    public.training_notes,
+    public.training_modules,
     public.certificates,
     public.projects,
     public.tasks,
     public.task_submissions,
-    public.ledger,
+    public.activity_ledger,
     public.notifications;
 commit;

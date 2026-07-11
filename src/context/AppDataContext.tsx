@@ -22,7 +22,7 @@ import type {
   AdminProject, AdminTrainingNote, AdminCertificate, KnowledgeCategory, ProjectDepartment,
 } from '../data/adminContent'
 import {
-  type KnowledgeLink, type KnowledgeLinkType,
+  DEFAULT_KNOWLEDGE_CATEGORIES, type KnowledgeLink, type KnowledgeLinkType,
 } from '../data/adminContent'
 import {
   updatePersonRole, updatePersonDepartment,
@@ -262,7 +262,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       }
       if (remoteAdminTrainingNotes) setAdminTrainingNotes(remoteAdminTrainingNotes)
       if (remoteAdminCertificates) setAdminCertificates(remoteAdminCertificates)
-      if (remoteKnowledgeCategories) setKnowledgeCategories(remoteKnowledgeCategories)
+      // Fall back to hardcoded defaults if Supabase has no kb_articles rows yet
+      setKnowledgeCategories(
+        remoteKnowledgeCategories && remoteKnowledgeCategories.length > 0
+          ? remoteKnowledgeCategories
+          : DEFAULT_KNOWLEDGE_CATEGORIES,
+      )
       if (remoteActivityLedger) setActivityLedger(remoteActivityLedger)
     }
 

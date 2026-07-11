@@ -23,8 +23,17 @@ export function AdminInternsPage() {
     <div className="relative">
       <PageHeader title="Interns" subtitle="Browse the cohort and inspect individual profiles." />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {internRoster.map((intern) => {
+      {internRoster.length === 0 ? (
+        <div className="py-20 flex flex-col items-center justify-center text-center">
+          <div className="w-16 h-16 bg-slate-50 dark:bg-slate-800/50 rounded-2xl flex items-center justify-center mb-4">
+            <Users className="w-8 h-8 text-slate-400" />
+          </div>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">No interns found</h3>
+          <p className="text-sm text-slate-500 max-w-sm">When users sign up and are approved as interns, they will appear here in the cohort roster.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {internRoster.map((intern) => {
           const person = peopleRegistry.find((p) => p.id === intern.id)
           const redFlag = internHasRedFlag(intern, adminAllTasks)
           return (
@@ -49,7 +58,8 @@ export function AdminInternsPage() {
             </button>
           )
         })}
-      </div>
+        </div>
+      )}
 
       {selectedIntern && panelStats && (
         <>

@@ -4,6 +4,8 @@ import { Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck, AlertCircle, User } f
 import { Logo } from '../components/Logo'
 import { useAuth } from '../context/AuthContext'
 
+const googleAuthEnabled = import.meta.env.VITE_ENABLE_GOOGLE_AUTH !== 'false'
+
 export function SignInPage() {
   const {
     signIn,
@@ -75,7 +77,11 @@ export function SignInPage() {
     setLoading(true)
     const result = await signInWithGoogle()
     setLoading(false)
-    if (!result.ok) setError(result.error)
+    if (!result.ok) {
+      const message = `Google sign-in is not enabled for this Supabase project yet. Use email/password for now.\n\n${result.error}`
+      setError(message)
+      window.alert(message)
+    }
   }
 
   return (
@@ -123,7 +129,7 @@ export function SignInPage() {
                 <path fill="#4CAF50" d="M24 44c5.3 0 10.1-2 13.7-5.3l-6.3-5.3C29.2 35 26.7 36 24 36c-5.2 0-9.6-3.3-11.2-8l-6.5 5C9.6 39.6 16.2 44 24 44z" />
                 <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4-4 5.4l6.3 5.3C41 35 44 30 44 24c0-1.3-.1-2.4-.4-3.5z" />
               </svg>
-              Continue with Google
+              {googleAuthEnabled ? 'Continue with Google' : 'Google sign-in disabled'}
             </button>
 
             <div className="mb-4 flex items-center gap-3 text-[10px] uppercase tracking-wider text-slate-400">

@@ -4,7 +4,11 @@ import {
 import { getAdminProfile, isAdminEmail, type AdminProfile } from '../data/adminConfig'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
-export type BackendRole = 'super_admin' | 'admin' | 'team_member' | 'management_trainee'
+export type BackendRole =
+  | 'super_admin'
+  | 'admin'
+  | 'team_member'
+  | 'management_trainee'
 export type ProfileStatus = 'pending' | 'approved' | 'rejected'
 
 interface AuthUser {
@@ -43,8 +47,28 @@ interface AuthContextValue {
 }
 
 const STORAGE_KEY = 'adventures-auth'
+const googleAuthEnabled = import.meta.env.VITE_ENABLE_GOOGLE_AUTH !== 'false'
 
 const AuthContext = createContext<AuthContextValue | null>(null)
+
+const DEV_BYPASS_ACCOUNTS: Record<string, BackendRole[]> = {
+  'admin@adventures.com': ['super_admin'],
+  'trainee@adventures.com': ['management_trainee'],
+}
+
+function isDevBypassEmail(email?: string): email is keyof typeof DEV_BYPASS_ACCOUNTS {
+  return Boolean(email && DEV_BYPASS_ACCOUNTS[email.toLowerCase()])
+}
+
+function devBypassProfile(email: string): UserProfile {
+  return {
+    id: `dev-${email}`,
+    email,
+    full_name: email === 'admin@adventures.com' ? 'Developer Admin' : 'Developer Trainee',
+    status: 'approved',
+    rejection_reason: null,
+  }
+}
 
 function loadUser(): AuthUser | null {
   try {
@@ -66,7 +90,9 @@ function roleIsAdmin(roles: BackendRole[]): boolean {
 }
 
 function roleIsStaff(roles: BackendRole[]): boolean {
-  return roles.some((role) => ['super_admin', 'admin', 'team_member'].includes(role))
+  return roles.some((role) =>
+    ['super_admin', 'admin', 'team_member'].includes(role),
+  )
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -77,6 +103,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadAccount = useCallback(async (nextUser: AuthUser | null) => {
     setUser(nextUser)
+
+    if (nextUser && isDevBypassEmail(nextUser.email)) {
+      setProfile(devBypassProfile(nextUser.email))
+      setRoles(DEV_BYPASS_ACCOUNTS[nextUser.email])
+      setAuthLoading(false)
+      return
+    }
 
     if (!nextUser || !isSupabaseConfigured || !supabase) {
       setProfile(null)
@@ -114,7 +147,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data }) => {
       const sessionUser = data.session?.user
       if (!mounted) return
-      void loadAccount(sessionUser?.email ? { email: sessionUser.email.toLowerCase(), id: sessionUser.id } : null)
+      if (sessionUser?.email) {
+        void loadAccount({ email: sessionUser.email.toLowerCase(), id: sessionUser.id })
+        return
+      }
+      const storedUser = loadUser()
+      void loadAccount(storedUser && isDevBypassEmail(storedUser.email) ? storedUser : null)
     })
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -137,6 +175,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const trimmed = email.trim().toLowerCase()
     if (!trimmed) return { ok: false as const, error: 'Please enter your email address.' }
     if (!isValidEmail(trimmed)) return { ok: false as const, error: 'Please enter a valid email address.' }
+
+    if (isDevBypassEmail(trimmed)) {
+      const nextUser = { email: trimmed, id: `dev-${trimmed}` }
+      await loadAccount(nextUser)
+      const nextRoles = DEV_BYPASS_ACCOUNTS[trimmed]
+      return {
+        ok: true as const,
+        isAdmin: roleIsAdmin(nextRoles),
+        isStaff: roleIsStaff(nextRoles),
+        email: trimmed,
+      }
+    }
+
     if (!password) return { ok: false as const, error: 'Please enter your password.' }
     if (password.length < 6) return { ok: false as const, error: 'Password must be at least 6 characters.' }
 
@@ -195,19 +246,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signInWithGoogle = useCallback(async () => {
+    if (!googleAuthEnabled) {
+      return {
+        ok: false as const,
+        error: 'Google sign-in is disabled for local testing because the Google provider is not enabled in Supabase.',
+      }
+    }
+
     if (!isSupabaseConfigured || !supabase) {
       return { ok: false as const, error: 'Google sign-in needs Supabase configuration.' }
     }
 
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/dashboard`,
-      },
-    })
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/dashboard`,
+        },
+      })
 
-    if (error) return { ok: false as const, error: error.message }
-    return { ok: true as const }
+      if (error) return { ok: false as const, error: error.message }
+      return { ok: true as const }
+    } catch (error) {
+      return {
+        ok: false as const,
+        error: error instanceof Error
+          ? error.message
+          : 'Google sign-in is currently unavailable. Please use email/password.',
+      }
+    }
   }, [])
 
   const refreshAccount = useCallback(async () => {

@@ -21,11 +21,9 @@ export const DEFAULT_ADMIN_METRICS = {
 
 export const PEOPLE_COUNTS = {
   superAdmins: 4,
-  coordinators: 2,
-  trackLeads: 3,
-  trainers: 5,
-  interns: 24,
-  viewers: 0,
+  admins: 2,
+  teamMembers: 5,
+  managementTrainees: 24,
 }
 
 export function isAdminEmail(email: string): boolean {

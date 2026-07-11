@@ -1,10 +1,8 @@
 export const APP_ROLES = [
   'Super Admin',
-  'Coordinator',
-  'Track Lead',
-  'Trainer',
-  'Intern',
-  'Viewer',
+  'Admin',
+  'Team Member',
+  'Management Trainee',
 ] as const
 
 export type AppRole = (typeof APP_ROLES)[number]
@@ -30,7 +28,7 @@ export interface PersonEntry {
 }
 
 export function defaultRoleForKind(kind: PersonEntry['kind']): AppRole {
-  return kind === 'admin' ? 'Super Admin' : 'Intern'
+  return kind === 'admin' ? 'Super Admin' : 'Management Trainee'
 }
 
 export function roleLabelShort(role: AppRole): string {

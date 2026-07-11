@@ -4,10 +4,9 @@ import {
   Upload, Trash2, File, CheckCircle2, Clock, PlayCircle, AlertCircle
 } from 'lucide-react'
 import type { TaskItem, TaskStatus } from '../../data/projects'
-import { taskStatusLabel } from '../../data/projects'
 import { useAuth } from '../../context/AuthContext'
 import { useAppData } from '../../context/AppDataContext'
-import { fetchTaskComments, postTaskComment, fetchTaskAttachments, uploadTaskAttachment } from '../../services/backendData'
+import { fetchTaskComments, postTaskComment, fetchTaskAttachments, uploadTaskAttachment, deleteTaskAttachment } from '../../services/backendData'
 
 interface AttachedFile {
   id: string
@@ -56,7 +55,7 @@ export function TaskDetailPanel({ task, onClose, onSubmit, onMarkRead }: TaskDet
   const { roles } = useAuth()
   const { updateTaskStatus } = useAppData()
   
-  const isManagementTrainee = roles.includes('management_trainee') || roles.includes('intern')
+  const isManagementTrainee = roles.includes('management_trainee')
   const isReviewer = roles.includes('super_admin') || roles.includes('admin') || roles.includes('team_member')
 
   useEffect(() => {
@@ -125,6 +124,18 @@ export function TaskDetailPanel({ task, onClose, onSubmit, onMarkRead }: TaskDet
       handlePostComment()
     }
   }
+
+  const handleDeleteAttachment = useCallback(async (attachmentId: string) => {
+    const previousAttachments = attachments
+    setAttachments((prev) => prev.filter((attachment) => attachment.id !== attachmentId))
+    try {
+      await deleteTaskAttachment(attachmentId)
+    } catch (err) {
+      setAttachments(previousAttachments)
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      window.alert(`Delete failed — attachment restored. Error: ${msg}`)
+    }
+  }, [attachments])
 
   const handleSubmit = () => {
     if (!task) return
@@ -308,7 +319,12 @@ export function TaskDetailPanel({ task, onClose, onSubmit, onMarkRead }: TaskDet
                           <p className="text-xs text-slate-400">{formatFileSize(att.file_size)} • {att.profiles?.full_name || 'Unknown'}</p>
                         </div>
                       </div>
-                      <button className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg transition-colors">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAttachment(att.id)}
+                        className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg transition-colors"
+                        aria-label="Delete attachment"
+                      >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </li>

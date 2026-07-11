@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useMemo } from 'react'
 import {
   Shield, UserX, Flag, UserPlus, FileText,
-  Crown, Users, GitBranch, GraduationCap, Briefcase, Eye,
+  Crown, Users, Briefcase,
   CheckCircle2, ClipboardList, ArrowRight, Sparkles,
 } from 'lucide-react'
 import { useAppData, getAdminAttendance } from '../context/AppDataContext'
@@ -25,11 +25,9 @@ function getGreeting() {
 
 const peopleRoles = [
   { key: 'superAdmins', label: 'Super Admins', icon: Crown, color: 'from-violet-500 to-purple-600', count: PEOPLE_COUNTS.superAdmins },
-  { key: 'coordinators', label: 'Coordinators', icon: Users, color: 'from-blue-500 to-indigo-600', count: PEOPLE_COUNTS.coordinators },
-  { key: 'trackLeads', label: 'Track Leads', icon: GitBranch, color: 'from-teal-500 to-emerald-600', count: PEOPLE_COUNTS.trackLeads },
-  { key: 'trainers', label: 'Trainers', icon: GraduationCap, color: 'from-cyan-500 to-sky-600', count: PEOPLE_COUNTS.trainers },
-  { key: 'interns', label: 'Interns', icon: Briefcase, color: 'from-orange-400 to-amber-500', count: PEOPLE_COUNTS.interns },
-  { key: 'viewers', label: 'Viewers', icon: Eye, color: 'from-slate-400 to-slate-500', count: PEOPLE_COUNTS.viewers },
+  { key: 'admins', label: 'Admins', icon: Shield, color: 'from-blue-500 to-indigo-600', count: PEOPLE_COUNTS.admins },
+  { key: 'teamMembers', label: 'Team Members', icon: Users, color: 'from-teal-500 to-emerald-600', count: PEOPLE_COUNTS.teamMembers },
+  { key: 'managementTrainees', label: 'Management Trainees', icon: Briefcase, color: 'from-orange-400 to-amber-500', count: PEOPLE_COUNTS.managementTrainees },
 ] as const
 
 export function AdminHomePage() {

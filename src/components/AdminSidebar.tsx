@@ -77,7 +77,7 @@ function NavSection({ title, items }: { title: string; items: typeof navItems })
 export function AdminSidebar() {
   const navigate = useNavigate()
   const { signOut, adminProfile, user, roles } = useAuth()
-  const isCoordinator = roles.includes('super_admin') || roles.includes('coordinator')
+  const canManageAccess = roles.includes('super_admin') || roles.includes('admin')
   const { peopleRegistry } = useAppData()
 
   const displayName = adminProfile?.name ?? 'Admin'
@@ -97,7 +97,7 @@ export function AdminSidebar() {
         <NavSection title="Work" items={workItems} />
         <NavSection title="Program" items={programItems} />
         <NavSection title="People" items={peopleItems} />
-        {isCoordinator && <NavSection title="Access" items={adminOnlyItems} />}
+        {canManageAccess && <NavSection title="Access" items={adminOnlyItems} />}
         <NavSection title="Insights" items={insightItems} />
       </nav>
 

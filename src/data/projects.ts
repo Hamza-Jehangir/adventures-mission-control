@@ -42,6 +42,7 @@ export interface TaskSubmission {
 
 export interface TaskItem {
   id: string
+  projectId?: string
   project: string
   title: string
   status: TaskStatus

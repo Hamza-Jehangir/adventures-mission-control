@@ -19,7 +19,7 @@ export function buildDefaultPeopleRegistry(): PersonEntry[] {
     id: intern.id,
     name: intern.name,
     kind: 'intern',
-    role: 'Intern',
+    role: 'Management Trainee',
     department: null,
   }))
 

@@ -425,15 +425,15 @@ export async function loadBackendPeopleRegistry(): Promise<PersonEntry[] | null>
     full_name: string | null
     user_roles: { role: string }[]
   }[]) {
-    const roles = profile.user_roles?.map((row) => row.role) ?? []
-    const primaryRole = roles.find((role) => role !== 'intern') ?? roles[0] ?? 'viewer'
-    const kind = primaryRole === 'intern' ? 'intern' : 'admin'
+    const roles = profile.user_roles?.map((row) => row.role).filter((role) => role in ROLE_LABELS) ?? []
+    const primaryRole = roles[0] ?? 'management_trainee'
+    const kind = primaryRole === 'management_trainee' ? 'intern' : 'admin'
     people.set(profile.id, {
       id: profile.id,
       name: profile.full_name ?? profile.email.split('@')[0],
       email: profile.email,
       kind,
-      role: ROLE_LABELS[primaryRole] ?? 'Viewer',
+      role: ROLE_LABELS[primaryRole] ?? 'Management Trainee',
       department: null,
     })
   }
@@ -452,7 +452,7 @@ export async function loadBackendPeopleRegistry(): Promise<PersonEntry[] | null>
       name: intern.full_name,
       email: existing?.email ?? intern.email ?? undefined,
       kind: 'intern',
-      role: existing?.role ?? 'Intern',
+      role: existing?.role ?? 'Management Trainee',
       department: (intern.tracks?.name as InternDepartment | null) ?? existing?.department ?? null,
     })
   }
@@ -607,7 +607,7 @@ export async function createBackendTask(
   const { data: task, error: taskError } = await supabase
     .from('tasks')
     .insert({ title, description: description || null, project_id: projectId || null })
-    .select('id, title, description, status, priority, due_at, created_at')
+    .select('id, title, description, status, priority, due_at, project_id, created_at')
     .single()
 
   if (taskError || !task) {
@@ -688,8 +688,27 @@ export async function uploadTaskAttachment(taskId: string, file: File) {
   const { data: user } = await supabase.auth.getUser()
   if (!user.user) return null
 
-  // Simulating an upload if no storage bucket is provided, or actually upload if there is one.
-  // For now we will just store the metadata as a mock since there's no storage configured.
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+  const storagePath = `${taskId}/${Date.now()}-${safeName}`
+  let fileUrl = `storage://task-attachments/${storagePath}`
+
+  try {
+    const { error: uploadError } = await supabase.storage
+      .from('task-attachments')
+      .upload(storagePath, file, { upsert: false })
+
+    if (!uploadError) {
+      const { data: publicUrl } = supabase.storage
+        .from('task-attachments')
+        .getPublicUrl(storagePath)
+      fileUrl = publicUrl.publicUrl
+    } else {
+      console.warn('Task attachment storage upload skipped:', uploadError.message)
+    }
+  } catch (error) {
+    console.warn('Task attachment storage upload unavailable:', error)
+  }
+
   const { data, error } = await supabase
     .from('task_attachments')
     .insert({
@@ -697,7 +716,7 @@ export async function uploadTaskAttachment(taskId: string, file: File) {
       uploader_id: user.user.id,
       file_name: file.name,
       file_size: file.size,
-      file_url: URL.createObjectURL(file), // Local mock URL
+      file_url: fileUrl,
     })
     .select(`
       id, file_name, file_size, file_url, uploaded_at,
@@ -709,6 +728,21 @@ export async function uploadTaskAttachment(taskId: string, file: File) {
   return data
 }
 
+export async function deleteTaskAttachment(attachmentId: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return
+  try {
+    const { error } = await supabase
+      .from('task_attachments')
+      .delete()
+      .eq('id', attachmentId)
+
+    if (error) throw new Error(error.message)
+  } catch (error) {
+    console.warn('Task attachment delete failed:', error)
+    throw error
+  }
+}
+
 type BackendTaskRow = {
   id: string
   title: string
@@ -716,6 +750,7 @@ type BackendTaskRow = {
   status: TaskStatus
   priority: TaskItem['priority']
   due_at: string | null
+  project_id: string | null
   projects: { name: string } | null
   task_assignments: {
     intern_id: string
@@ -742,6 +777,7 @@ function mapBackendTask(row: BackendTaskRow): TaskItem {
 
   return {
     id: row.id,
+    projectId: row.project_id ?? undefined,
     project: row.projects?.name ?? 'General',
     title: row.title,
     status: row.status,
@@ -772,6 +808,7 @@ export async function loadBackendTasks(): Promise<TaskItem[] | null> {
       status,
       priority,
       due_at,
+      project_id,
       projects(name),
       task_assignments(
         intern_id,
@@ -857,7 +894,7 @@ export async function markBackendTaskRead(taskId: string, assigneeName?: string)
   if (error) console.warn('Supabase task read update failed:', error.message)
 }
 
-export async function reviewBackendTask(taskId: string, status: 'needs_revision' | 'approved') {
+export async function reviewBackendTask(taskId: string, status: TaskStatus) {
   if (!isSupabaseConfigured || !supabase) return
   const { error: taskError } = await supabase
     .from('tasks')
@@ -920,7 +957,7 @@ export async function loadBackendPendingUsers(): Promise<PendingUserRecord[] | n
   }))
 }
 
-export async function approveBackendUser(userId: string, role: AppRole = 'Intern'): Promise<boolean> {
+export async function approveBackendUser(userId: string, role: AppRole = 'Management Trainee'): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) return false
   const { error } = await supabase
     .from('profiles')
@@ -932,7 +969,7 @@ export async function approveBackendUser(userId: string, role: AppRole = 'Intern
     return false
   }
 
-  const backendRole = Object.keys(ROLE_LABELS).find(k => ROLE_LABELS[k] === role) ?? 'intern'
+  const backendRole = Object.keys(ROLE_LABELS).find(k => ROLE_LABELS[k] === role) ?? 'management_trainee'
   await supabase.from('user_roles').delete().eq('user_id', userId)
   const { error: roleError } = await supabase.from('user_roles').insert({ user_id: userId, role: backendRole })
   if (roleError) console.warn('Supabase role assign failed:', roleError.message)

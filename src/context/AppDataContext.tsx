@@ -8,7 +8,7 @@ import {
   type AdminMeeting,
 } from '../data/mockData'
 import { HAMZA_INTERN_ID, type InternRecord } from '../data/interns'
-import { isTaskUnread, type TaskItem, type TaskSubmission } from '../data/projects'
+import { isTaskUnread, type TaskItem, type TaskStatus, type TaskSubmission } from '../data/projects'
 import { toDateKey } from '../utils/dates'
 import { useAuth } from './AuthContext'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -95,6 +95,7 @@ interface AppDataContextValue {
   submitTask: (id: string, submission: Omit<TaskSubmission, 'submittedAt'>) => void
   createAdminTask: (title: string, description: string, assigneeName: string, projectId?: string) => Promise<void>
   updateTaskStatus: (id: string, status: TaskStatus) => void
+  reviewTaskStatus: (id: string, status: 'needs_revision' | 'approved') => void
   markTaskRead: (id: string) => void
   celebrating: boolean
   confettiActive: boolean
@@ -212,10 +213,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const { adminProfile, roles } = useAuth()
   const currentActorName = adminProfile?.name ?? 'Admin'
   const currentActorRole: string = roles.includes('super_admin') ? 'Super Admin'
-    : roles.includes('coordinator') ? 'Coordinator'
-    : roles.includes('track_lead') ? 'Track Lead'
-    : roles.includes('trainer') ? 'Trainer'
-    : roles.includes('intern') ? 'Intern'
+    : roles.includes('admin') ? 'Admin'
+    : roles.includes('team_member') ? 'Team Member'
+    : roles.includes('management_trainee') ? 'Management Trainee'
     : 'Admin'
 
   useEffect(() => {
@@ -444,7 +444,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
     appendLedger({
       actor: currentActorName,
-      actorRole: 'Intern',
+      actorRole: 'Management Trainee',
       action: 'Checked in',
       category: 'check-in',
       detail: `Intern check-in at ${time}`,
@@ -521,7 +521,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
         appendLedger({
           actor: currentActorName,
-          actorRole: 'Intern',
+          actorRole: 'Management Trainee',
           action: 'Submitted task',
           category: 'task',
           detail: taskTitle || id,
@@ -581,6 +581,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     })
   }, [appendLedger, currentActorName, currentActorRole])
 
+  const reviewTaskStatus = useCallback((id: string, status: 'needs_revision' | 'approved') => {
+    void updateTaskStatus(id, status)
+  }, [updateTaskStatus])
+
   const createAdminTask = useCallback(async (
     title: string,
     description: string,
@@ -595,6 +599,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     // Build an optimistic TaskItem to instantly update the UI
     const optimisticTask: TaskItem = {
       id: `temp-${Date.now()}`,
+      projectId,
       project: projectTitle,
       title,
       status: 'not_started',
@@ -615,6 +620,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         // Replace the optimistic entry with the real DB row (preserving sort order)
         const realTask: TaskItem = {
           id: newTask.id,
+          projectId: newTask.project_id ?? projectId,
           project: projectTitle,
           title: newTask.title,
           status: (newTask.status as TaskStatus) ?? 'not_started',
@@ -895,6 +901,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       submitTask,
       createAdminTask,
       updateTaskStatus,
+      reviewTaskStatus,
       markTaskRead,
       celebrating,
       confettiActive,
@@ -930,7 +937,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [
       attendance, checkIn, inbox, notifications, unreadNotificationCount, unreadInboxCount,
       metrics, tasks, submitTask, createAdminTask,
-      updateTaskStatus, markTaskRead, celebrating, confettiActive, dailyGoalComplete,
+      updateTaskStatus, reviewTaskStatus, markTaskRead, celebrating, confettiActive, dailyGoalComplete,
       markNotificationRead, markAllNotificationsRead, internRoster, toggleInternAttendance,
       setInternAttendanceForDate, noCheckInsCount, checkedInInternCount, adminAllTasks, adminMeetings,
       createAdminMeeting, adminAttendanceByEmail, adminCheckIn, adminProjects, createAdminProject,

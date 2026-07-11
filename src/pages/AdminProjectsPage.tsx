@@ -118,12 +118,8 @@ export function AdminProjectsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {adminProjects.map((project) => {
             const isActive = activeProjectId === project.id
-            // Filter tasks that explicitly match this project's title.
-            // Note: optimistic tasks built while adminProjects was still loading
-            // may have fallen back to 'General' — those will appear under 'General'
-            // until the DB row is confirmed and the real project title is resolved.
             const projectTasks = adminAllTasks.filter(
-              (t) => t.project === project.title,
+              (task) => task.projectId === project.id,
             )
             return (
               <div 

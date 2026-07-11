@@ -36,13 +36,13 @@ function StatusIcon({ status }: { status: PendingUserRecord['status'] }) {
 
 export function AdminUsersPage() {
   const { roles } = useAuth()
-  const isCoordinator = roles.includes('super_admin') || roles.includes('coordinator')
+  const canManageUsers = roles.includes('super_admin') || roles.includes('admin')
 
   const [users, setUsers] = useState<PendingUserRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  if (!isCoordinator) {
+  if (!canManageUsers) {
     return <Navigate to="/admin" replace />
   }
   const [rejectingId, setRejectingId] = useState<string | null>(null)
@@ -189,7 +189,7 @@ export function AdminUsersPage() {
 
                   <div className="flex items-center">
                     <select
-                      value={selectedRoles[user.id] || 'Intern'}
+                      value={selectedRoles[user.id] || 'Management Trainee'}
                       onChange={(e) => setSelectedRoles({ ...selectedRoles, [user.id]: e.target.value as AppRole })}
                       disabled={user.status !== 'pending'}
                       className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/50 disabled:opacity-50"

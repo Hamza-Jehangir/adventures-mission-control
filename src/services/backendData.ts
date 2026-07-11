@@ -795,7 +795,7 @@ export async function loadBackendPendingUsers(): Promise<PendingUserRecord[] | n
   }))
 }
 
-export async function approveBackendUser(userId: string): Promise<boolean> {
+export async function approveBackendUser(userId: string, role: AppRole = 'Intern'): Promise<boolean> {
   if (!isSupabaseConfigured || !supabase) return false
   const { error } = await supabase
     .from('profiles')
@@ -806,6 +806,12 @@ export async function approveBackendUser(userId: string): Promise<boolean> {
     console.warn('Supabase user approve failed:', error.message)
     return false
   }
+
+  const backendRole = Object.keys(ROLE_LABELS).find(k => ROLE_LABELS[k] === role) ?? 'intern'
+  await supabase.from('user_roles').delete().eq('user_id', userId)
+  const { error: roleError } = await supabase.from('user_roles').insert({ user_id: userId, role: backendRole })
+  if (roleError) console.warn('Supabase role assign failed:', roleError.message)
+
   return true
 }
 

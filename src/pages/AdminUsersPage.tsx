@@ -7,6 +7,7 @@ import {
   rejectBackendUser,
   type PendingUserRecord,
 } from '../services/backendData'
+import { APP_ROLES, type AppRole } from '../data/roles'
 
 const statusStyles: Record<PendingUserRecord['status'], string> = {
   pending:
@@ -36,6 +37,7 @@ export function AdminUsersPage() {
   const [loading, setLoading] = useState(true)
   const [rejectingId, setRejectingId] = useState<string | null>(null)
   const [rejectReason, setRejectReason] = useState('')
+  const [selectedRoles, setSelectedRoles] = useState<Record<string, AppRole>>({})
 
   const pendingCount = useMemo(
     () => users.filter((u) => u.status === 'pending').length,
@@ -54,8 +56,9 @@ export function AdminUsersPage() {
   }, [])
 
   const handleApprove = async (id: string) => {
+    const role = selectedRoles[id] || 'Intern'
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, status: 'approved' } : u)))
-    const ok = await approveBackendUser(id)
+    const ok = await approveBackendUser(id, role)
     if (!ok) void loadUsers()
   }
 
@@ -99,8 +102,8 @@ export function AdminUsersPage() {
         </div>
       ) : (
         <div className="dashboard-card overflow-hidden">
-          <div className="grid grid-cols-[1fr_1fr_120px_200px] gap-4 px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20">
-            {['Name / Email', 'Signed up', 'Status', 'Actions'].map((heading) => (
+          <div className="grid grid-cols-[1.2fr_1fr_100px_130px_180px] gap-4 px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20">
+            {['Name / Email', 'Signed up', 'Status', 'Role', 'Actions'].map((heading) => (
               <span
                 key={heading}
                 className="text-[10px] font-bold tracking-widest text-slate-400 uppercase"
@@ -117,7 +120,7 @@ export function AdminUsersPage() {
           ) : (
             users.map((user) => (
               <div key={user.id}>
-                <div className="grid grid-cols-[1fr_1fr_120px_200px] gap-4 items-start px-4 py-4 border-b border-slate-100 dark:border-slate-800/60 last:border-b-0">
+                <div className="grid grid-cols-[1.2fr_1fr_100px_130px_180px] gap-4 items-center px-4 py-4 border-b border-slate-100 dark:border-slate-800/60 last:border-b-0">
                   <div className="min-w-0">
                     <p className="font-semibold text-slate-900 dark:text-white truncate">
                       {user.fullName ?? '—'}
@@ -141,6 +144,21 @@ export function AdminUsersPage() {
                     >
                       {user.status}
                     </span>
+                  </div>
+
+                  <div className="flex items-center">
+                    <select
+                      value={selectedRoles[user.id] || 'Intern'}
+                      onChange={(e) => setSelectedRoles({ ...selectedRoles, [user.id]: e.target.value as AppRole })}
+                      disabled={user.status !== 'pending'}
+                      className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500/50 disabled:opacity-50"
+                    >
+                      {APP_ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div className="flex items-center gap-2">

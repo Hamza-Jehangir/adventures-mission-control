@@ -49,39 +49,49 @@ export function InboxPage() {
         ))}
       </div>
 
-      <div className="space-y-3">
-        {filtered.map((msg) => (
-          <div key={msg.id} className="dashboard-card p-5">
-            <div className="flex items-start gap-3">
-              {msg.unread && <span className="w-2 h-2 mt-2 rounded-full bg-teal-500 shrink-0" />}
-              <div className="flex-1">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="font-semibold text-gray-900 dark:text-white">{msg.subject}</h3>
-                    <p className="text-sm text-gray-500 mt-0.5">{msg.body}</p>
+      {filtered.length === 0 ? (
+        <div className="py-20 text-center dashboard-card">
+          <div className="w-16 h-16 bg-slate-50 dark:bg-slate-800/50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <CheckCheck className="w-8 h-8 text-slate-400" />
+          </div>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">No messages</h3>
+          <p className="text-sm text-slate-500">You're all caught up!</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((msg) => (
+            <div key={msg.id} className="dashboard-card p-5">
+              <div className="flex items-start gap-3">
+                {msg.unread && <span className="w-2 h-2 mt-2 rounded-full bg-teal-500 shrink-0" />}
+                <div className="flex-1">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="font-semibold text-gray-900 dark:text-white">{msg.subject}</h3>
+                      <p className="text-sm text-gray-500 mt-0.5">{msg.body}</p>
+                    </div>
+                    <span className="text-xs text-gray-400 shrink-0 ml-4">{msg.time}</span>
                   </div>
-                  <span className="text-xs text-gray-400 shrink-0 ml-4">{msg.time}</span>
-                </div>
-                <div className="flex gap-4 mt-3">
-                  <button type="button" className="text-sm font-medium text-teal-600 hover:text-teal-700">
-                    Open
-                  </button>
-                  {msg.unread && (
-                    <button
-                      type="button"
-                      onClick={() => markRead(msg.id)}
-                      className="flex items-center gap-1 text-sm text-teal-600 hover:text-teal-700"
-                    >
-                      <CheckCheck className="w-3.5 h-3.5" />
-                      Mark read
+                  <div className="flex gap-4 mt-3">
+                    <button type="button" className="text-sm font-medium text-teal-600 hover:text-teal-700">
+                      Open
                     </button>
-                  )}
+                    {msg.unread && (
+                      <button
+                        type="button"
+                        onClick={() => markRead(msg.id)}
+                        className="flex items-center gap-1 text-sm text-teal-600 hover:text-teal-700"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5" />
+                        Mark read
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

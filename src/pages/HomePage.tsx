@@ -11,6 +11,7 @@ import { MetricTile } from '../components/ui/MetricTile'
 import { DashboardCard, CardHeader } from '../components/ui/DashboardCard'
 import { ProgressRing } from '../components/ui/ProgressRing'
 import { getAttendanceDateRange } from '../utils/dates'
+import { useAuth } from '../context/AuthContext'
 import { MoodEmoji } from '../components/MoodEmoji'
 import {
   buildAttendanceSparkline,
@@ -29,6 +30,8 @@ function getGreeting() {
 }
 
 export function HomePage() {
+  const { roles } = useAuth()
+  const isViewer = roles.includes('viewer')
   const { attendance, checkIn, metrics, tasks, markTaskRead } = useAppData()
   const dateRange = getAttendanceDateRange(30)
   const rate = attendanceRate(attendance)
@@ -73,10 +76,11 @@ export function HomePage() {
               <button
                 type="button"
                 onClick={checkIn}
-                className="flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-slate-900 rounded-xl gradient-btn"
+                disabled={isViewer}
+                className={`flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-xl ${isViewer ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'text-slate-900 gradient-btn'}`}
               >
                 <CheckCircle2 className="w-4 h-4" />
-                Check in
+                {isViewer ? 'Read-Only Access' : 'Check in'}
               </button>
             )}
           </div>

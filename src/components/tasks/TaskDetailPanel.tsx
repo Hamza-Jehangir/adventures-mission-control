@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import type { TaskItem } from '../../data/projects'
 import { canSubmitTask, taskStatusLabel, getOrgByName } from '../../data/projects'
+import { useAuth } from '../../context/AuthContext'
 
 interface AttachedFile {
   id: string
@@ -39,6 +40,8 @@ export function TaskDetailPanel({ task, onClose, onSubmit, onMarkRead }: TaskDet
   const [files, setFiles] = useState<AttachedFile[]>([])
   const [dragOver, setDragOver] = useState(false)
   const [submitError, setSubmitError] = useState('')
+  const { roles } = useAuth()
+  const isViewer = roles.includes('viewer')
 
   const editable = task ? canSubmitTask(task.status) : false
 
@@ -311,11 +314,11 @@ export function TaskDetailPanel({ task, onClose, onSubmit, onMarkRead }: TaskDet
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={!canSubmit}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-slate-900 rounded-xl gradient-btn disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={!canSubmit || isViewer}
+              className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed ${isViewer ? 'bg-slate-200 text-slate-500' : 'text-slate-900 gradient-btn'}`}
             >
               <Send className="w-4 h-4" />
-              Turn in
+              {isViewer ? 'Read-Only Access' : 'Turn in'}
             </button>
           ) : (
             <span className="text-sm font-medium text-slate-500">

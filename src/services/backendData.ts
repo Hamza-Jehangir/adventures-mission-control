@@ -699,8 +699,7 @@ export async function submitBackendTask(
   if (!isSupabaseConfigured || !supabase) return
   const internId = await findTaskInternId(taskId, assigneeName)
   if (!internId) {
-    console.warn('Supabase task submit skipped: no assignment found')
-    return
+    throw new Error('Task submit failed: You are not assigned to this task.')
   }
 
   const { error: submissionError } = await supabase.from('task_submissions').insert({
@@ -712,8 +711,7 @@ export async function submitBackendTask(
   })
 
   if (submissionError) {
-    console.warn('Supabase task submission failed:', submissionError.message)
-    return
+    throw new Error(`Submission rejected: ${submissionError.message}`)
   }
 
   const { error: taskError } = await supabase

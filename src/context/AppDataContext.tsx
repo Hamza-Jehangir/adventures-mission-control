@@ -486,8 +486,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, [setInternAttendanceForDate])
 
   const submitTask = useCallback(
-    (id: string, submission: Omit<TaskSubmission, 'submittedAt'>) => {
+    async (id: string, submission: Omit<TaskSubmission, 'submittedAt'>) => {
       let taskTitle = ''
+      const previousTasks = [...tasks]
+      const previousAdminTasks = [...adminAllTasks]
+
       const updater = (t: TaskItem) => {
         if (t.id === id) {
           taskTitle = t.title
@@ -503,23 +506,31 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
       setTasks((prev) => prev.map(updater))
       setAdminAllTasks((prev) => prev.map(updater))
-      const targetTask = tasks.find((task) => task.id === id) ?? adminAllTasks.find((task) => task.id === id)
-      void submitBackendTask(id, submission, targetTask?.assignee)
+      
+      try {
+        const targetTask = tasks.find((task) => task.id === id) ?? adminAllTasks.find((task) => task.id === id)
+        await submitBackendTask(id, submission, targetTask?.assignee)
 
-      setDailyProgress((prev) => {
-        const todayKey = toDateKey(new Date())
-        const base = prev.dateKey === todayKey ? prev : { dateKey: todayKey, checkedIn: false, taskSubmitted: false, confettiShown: false }
-        return evaluateDailyGoal({ ...base, taskSubmitted: true })
-      })
+        setDailyProgress((prev) => {
+          const todayKey = toDateKey(new Date())
+          const base = prev.dateKey === todayKey ? prev : { dateKey: todayKey, checkedIn: false, taskSubmitted: false, confettiShown: false }
+          return evaluateDailyGoal({ ...base, taskSubmitted: true })
+        })
 
-      appendLedger({
-        actor: currentActorName,
-        actorRole: 'Intern',
-        action: 'Submitted task',
-        category: 'task',
-        detail: taskTitle || id,
-      })
-      triggerCelebration()
+        appendLedger({
+          actor: currentActorName,
+          actorRole: 'Intern',
+          action: 'Submitted task',
+          category: 'task',
+          detail: taskTitle || id,
+        })
+        triggerCelebration()
+      } catch (err) {
+        setTasks(previousTasks)
+        setAdminAllTasks(previousAdminTasks)
+        const msg = err instanceof Error ? err.message : 'Unknown error'
+        window.alert(`Submission failed: ${msg}`)
+      }
     },
     [evaluateDailyGoal, triggerCelebration, appendLedger, tasks, adminAllTasks, currentActorName],
   )

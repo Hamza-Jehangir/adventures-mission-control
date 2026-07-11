@@ -11,6 +11,7 @@ import { HAMZA_INTERN_ID, type InternRecord } from '../data/interns'
 import { isTaskUnread, type TaskItem, type TaskSubmission } from '../data/projects'
 import { toDateKey } from '../utils/dates'
 import { useAuth } from './AuthContext'
+import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import {
   loadAttendance, saveAttendance, loadDailyProgress, saveDailyProgress,
   type AttendanceState, type DailyProgress,
@@ -277,6 +278,77 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       cancelled = true
     }
   }, [])
+
+  // Supabase Realtime Listener
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return
+
+    const channel = supabase
+      .channel('public-schema-changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public' },
+        (payload) => {
+          const table = payload.table
+          if (table === 'kb_articles') {
+            void loadBackendKnowledge().then((data) => {
+              if (data) setKnowledgeCategories(data.length > 0 ? data : DEFAULT_KNOWLEDGE_CATEGORIES)
+            })
+          } else if (table === 'training_notes') {
+            void loadBackendTrainingNotes().then((data) => {
+              if (data) setAdminTrainingNotes(data)
+            })
+          } else if (table === 'certificates') {
+            void loadBackendCertificates().then((data) => {
+              if (data) setAdminCertificates(data)
+            })
+          } else if (table === 'projects') {
+            void loadBackendProjects().then((data) => {
+              if (data) setAdminProjects(data)
+            })
+          } else if (table === 'tasks' || table === 'task_submissions') {
+            void loadBackendTasks().then((data) => {
+              if (data) {
+                setTasks(data)
+                setAdminAllTasks(data)
+              }
+            })
+          } else if (table === 'ledger') {
+            void loadBackendLedger().then((data) => {
+              if (data) setActivityLedger(data)
+            })
+          } else if (table === 'profiles' || table === 'user_roles') {
+            void loadBackendInternRoster().then((data) => {
+              if (data) setInternRoster(syncHamzaToRoster(data, initialAttendanceRef.current))
+            })
+            void loadBackendPeopleRegistry().then((data) => {
+              if (data) setPeopleRegistry(data)
+            })
+          } else if (table === 'notifications') {
+            void loadBackendNotifications().then((data) => {
+              if (data) {
+                setNotifications(data.notifications)
+                if (data.inbox.length > 0) setInbox(data.inbox)
+              }
+            })
+          } else if (table === 'meetings') {
+            void loadBackendMeetings().then((data) => {
+              if (data) {
+                setAdminMeetings(data)
+                meetingIdRef.current = Math.max(meetingIdRef.current, ...data.map((m) => m.id)) + 1
+              }
+            })
+          }
+        }
+      )
+      .subscribe()
+
+    return () => {
+      if (supabase) {
+        void supabase.removeChannel(channel)
+      }
+    }
+  }, [initialAttendanceRef])
 
   // Only persist intern-side state locally (offline resilience).
   // All admin data (meetings, projects, training, certs, knowledge, ledger)

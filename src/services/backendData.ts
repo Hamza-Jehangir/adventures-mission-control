@@ -348,7 +348,7 @@ export async function loadBackendCertificates(): Promise<AdminCertificate[] | nu
   return (data ?? []).map((cert) => ({
     id: cert.id,
     internId: cert.intern_id,
-    internName: (cert.interns as { full_name?: string } | null)?.full_name ?? 'Intern',
+    internName: (cert.interns as { full_name?: string } | null)?.full_name ?? 'Participant',
     description: cert.description,
     issuedAt: cert.issued_at,
     certificateCode: cert.certificate_code,

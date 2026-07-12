@@ -148,7 +148,7 @@ export function AdminTaskReviewPanel({ task, onClose, onReview }: AdminTaskRevie
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <MessageSquare className="w-4 h-4 text-amber-500" />
-                    <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Intern comment</p>
+                    <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Trainee comment</p>
                   </div>
                   <div className="p-4 rounded-xl bg-amber-50/50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/30 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                     {submission.comment}

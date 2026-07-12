@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { User, Calendar, CheckCircle2, LogOut } from 'lucide-react'
 import { PageHeader } from '../components/TopBar'
 import { useAuth } from '../context/AuthContext'
@@ -14,6 +13,8 @@ export function SettingsPage() {
   const roleDisplay = currentPerson?.role ?? 'Management Trainee'
   const nameDisplay = currentPerson?.name ?? profile?.full_name ?? user?.email?.split('@')[0] ?? 'User'
   const emailDisplay = user?.email ?? ''
+
+  return (
     <div>
       <PageHeader title="Settings" subtitle="Your profile, roles, integrations and org structure." />
 

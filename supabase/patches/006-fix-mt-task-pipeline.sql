@@ -101,7 +101,7 @@ select
   p.email,
   'active' as status
 from public.profiles p
-join public.user_roles ur on ur.user_id = p.id and ur.role = 'management_trainee'
+join public.user_roles ur on ur.user_id = p.id and ur.role in ('management_trainee', 'team_member')
 where not exists (
   select 1 from public.interns i where i.user_id = p.id
 )

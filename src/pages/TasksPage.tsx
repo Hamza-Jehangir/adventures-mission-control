@@ -60,7 +60,7 @@ function OrgTab({
 }
 
 function AssigneeCell({ name }: { name?: string }) {
-  const display = name ?? 'Hamza Faheem'
+  const display = name ?? 'Unassigned'
   const initials = display.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
   return (
     <div className="flex items-center gap-2 min-w-0">

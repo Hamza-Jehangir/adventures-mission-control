@@ -395,14 +395,14 @@ begin
   on conflict (id) do nothing;
 
   insert into public.user_roles (user_id, role)
-  values (new.id, 'intern')
+  values (new.id, 'management_trainee')
   on conflict (user_id, role) do nothing;
 
   select exists (
     select 1
     from public.user_roles
     where user_id = new.id
-      and role in ('super_admin', 'coordinator', 'track_lead', 'trainer', 'viewer')
+      and role in ('super_admin', 'admin', 'team_member')
   )
   into has_staff_role;
 
@@ -479,7 +479,7 @@ begin
     select 1
     from public.user_roles ur
     where ur.user_id = p.id
-      and ur.role in ('super_admin', 'coordinator', 'track_lead', 'trainer', 'viewer')
+      and ur.role in ('super_admin', 'admin', 'team_member')
   )
   and not exists (
     select 1
@@ -516,7 +516,7 @@ as $$
     select 1
     from public.user_roles
     where user_id = auth.uid()
-      and role in ('super_admin', 'coordinator', 'track_lead', 'trainer')
+      and role in ('super_admin', 'admin', 'team_member')
   );
 $$;
 
@@ -531,7 +531,7 @@ as $$
     select 1
     from public.user_roles
     where user_id = auth.uid()
-      and role in ('super_admin', 'coordinator')
+      and role in ('super_admin', 'admin')
   );
 $$;
 
@@ -668,8 +668,8 @@ drop policy if exists "Leads manage projects" on public.projects;
 create policy "Leads manage projects"
 on public.projects for all
 to authenticated
-using (public.is_admin() or public.has_role('track_lead'))
-with check (public.is_admin() or public.has_role('track_lead'));
+using (public.is_admin() or public.has_role('team_member'))
+with check (public.is_admin() or public.has_role('team_member'));
 
 drop policy if exists "Tasks readable by assignment or staff" on public.tasks;
 create policy "Tasks readable by assignment or staff"

@@ -7,7 +7,7 @@ import {
   type AppNotification,
   type AdminMeeting,
 } from '../data/mockData'
-import { HAMZA_INTERN_ID, type InternRecord } from '../data/interns'
+import type { InternRecord } from '../data/interns'
 import { isTaskUnread, type TaskItem, type TaskStatus, type TaskSubmission } from '../data/projects'
 import { toDateKey } from '../utils/dates'
 import { useAuth } from './AuthContext'
@@ -140,23 +140,7 @@ function omitRecordKey<T>(record: Record<string, T>, key: string): Record<string
   return next
 }
 
-function isHamzaIntern(intern: InternRecord): boolean {
-  return intern.id === HAMZA_INTERN_ID || intern.name === 'Hamza Faheem'
-}
-
-function syncHamzaToRoster(roster: InternRecord[], attendance: AttendanceState): InternRecord[] {
-  const todayKey = toDateKey(new Date())
-  const time = attendance.history[todayKey]
-  return roster.map((intern) => {
-    if (!isHamzaIntern(intern)) return intern
-    if (time) {
-      return { ...intern, history: { ...intern.history, [todayKey]: time } }
-    }
-    return { ...intern, history: omitRecordKey(intern.history, todayKey) }
-  })
-}
-
-function syncHamzaToAttendance(attendance: AttendanceState, intern: InternRecord): AttendanceState {
+function syncInternToAttendance(attendance: AttendanceState, intern: InternRecord): AttendanceState {
   const todayKey = toDateKey(new Date())
   const time = intern.history[todayKey]
   if (time) {
@@ -202,7 +186,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [activityLedger, setActivityLedger] = useState<LedgerEntry[]>([])
   const projectIdRef = useRef(1)
   const certIdRef = useRef(1)
-  const initialAttendanceRef = useRef(attendance)
   const [celebrating, setCelebrating] = useState(false)
   const [confettiActive, setConfettiActive] = useState(false)
   const celebrationTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -249,7 +232,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
         if (cancelled) return
 
-      if (remoteInternRoster) setInternRoster(syncHamzaToRoster(remoteInternRoster, initialAttendanceRef.current))
+      if (remoteInternRoster) {
+        setInternRoster(remoteInternRoster)
+        const currentIntern = remoteInternRoster.find((intern) => user?.id && intern.userId === user.id)
+        if (currentIntern) {
+          setAttendance((prev) => syncInternToAttendance(prev, currentIntern))
+        }
+      }
       if (remoteAdminMeetings) {
         setAdminMeetings(remoteAdminMeetings)
         meetingIdRef.current = Math.max(meetingIdRef.current, ...remoteAdminMeetings.map((m) => m.id)) + 1
@@ -283,7 +272,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [user?.id])
 
   // Supabase Realtime Listener
   useEffect(() => {
@@ -325,7 +314,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
             })
           } else if (table === 'profiles' || table === 'user_roles') {
             void loadBackendInternRoster().then((data) => {
-              if (data) setInternRoster(syncHamzaToRoster(data, initialAttendanceRef.current))
+              if (data) {
+                setInternRoster(data)
+                const currentIntern = data.find((intern) => user?.id && intern.userId === user.id)
+                if (currentIntern) {
+                  setAttendance((prev) => syncInternToAttendance(prev, currentIntern))
+                }
+              }
             })
             void loadBackendPeopleRegistry().then((data) => {
               if (data) setPeopleRegistry(data)
@@ -354,9 +349,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         void supabase.removeChannel(channel)
       }
     }
-  }, [initialAttendanceRef])
+  }, [user?.id])
 
-  // Only persist intern-side state locally (offline resilience).
+  // Only persist trainee-side UI progress locally.
   // All admin data (meetings, projects, training, certs, knowledge, ledger)
   // is now owned by Supabase — do NOT write it back to localStorage.
   useDebouncedSave(attendance, (v) => {
@@ -375,7 +370,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     void appendBackendLedger(entry)
   }, [])
 
-  // Intern-only counts — never includes admin check-ins
+  // Trainee counts do not include admin check-ins.
   const checkedInInternCount = countPresentToday(internRoster)
   const noCheckInsCount = Math.max(0, internRoster.length - checkedInInternCount)
 
@@ -417,6 +412,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   )
 
   const checkIn = useCallback(() => {
+    const currentIntern = internRoster.find((intern) => user?.id && intern.userId === user.id)
+    if (!currentIntern) {
+      window.alert('Your account is not linked to a trainee attendance record. Please contact an admin.')
+      return
+    }
+
     const now = new Date()
     const time = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
     const dateKey = toDateKey(now)
@@ -430,8 +431,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
     setInternRoster((prev) =>
       prev.map((intern) => {
-        const isCurrentUser = (user?.id && intern.userId === user.id) || isHamzaIntern(intern)
-        if (!isCurrentUser) return intern
+        if (intern.id !== currentIntern.id) return intern
         void toggleBackendAttendance(intern.id, dateKey, time, true)
         return { ...intern, history: { ...intern.history, [dateKey]: time } }
       }),
@@ -451,7 +451,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       detail: `Trainee check-in at ${time}`,
     })
     triggerCelebration()
-  }, [evaluateDailyGoal, triggerCelebration, appendLedger, currentActorName, user])
+  }, [evaluateDailyGoal, triggerCelebration, appendLedger, currentActorName, user?.id, internRoster])
 
   const setInternAttendanceForDate = useCallback((internId: string, dateKey: string) => {
     const time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -476,13 +476,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         void toggleBackendAttendance(internId, dateKey, time, true)
         return { ...i, history: { ...i.history, [dateKey]: time } }
       })
-      const hamza = updated.find(isHamzaIntern)
-      if (hamza && internId === hamza.id && dateKey === toDateKey(new Date())) {
-        setAttendance((att) => syncHamzaToAttendance(att, hamza))
+      const currentIntern = updated.find((intern) => user?.id && intern.userId === user.id)
+      if (currentIntern && internId === currentIntern.id && dateKey === toDateKey(new Date())) {
+        setAttendance((att) => syncInternToAttendance(att, currentIntern))
       }
       return updated
     })
-  }, [appendLedger, currentActorName, currentActorRole])
+  }, [appendLedger, currentActorName, currentActorRole, user?.id])
 
   const toggleInternAttendance = useCallback((internId: string) => {
     setInternAttendanceForDate(internId, toDateKey(new Date()))

@@ -136,7 +136,7 @@ function BoardView({ tasks, onSelect }: { tasks: TaskItem[]; onSelect?: (task: T
           ))}
         </div>
 
-        {/* Intern columns — sequence diagram lifelines */}
+        {/* Trainee columns — sequence diagram lifelines */}
         {interns.map((intern) => (
           <div key={intern} className="shrink-0 w-44 border-r border-slate-200 dark:border-slate-700 last:border-r-0">
             <div className="h-14 flex flex-col items-center justify-center px-2 border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30">

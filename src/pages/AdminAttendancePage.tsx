@@ -117,7 +117,7 @@ export function AdminAttendancePage() {
       <DashboardCard accent="teal" padding="lg" className="overflow-x-auto">
         <div className="flex items-center gap-2 mb-4">
           <Users className="w-4 h-4 text-teal-500" />
-          <h3 className="font-display font-semibold text-slate-900 dark:text-white">Intern attendance</h3>
+          <h3 className="font-display font-semibold text-slate-900 dark:text-white">Trainee attendance</h3>
           <span className="ml-auto text-xs text-slate-400">Click any circle to toggle present / absent</span>
         </div>
         <div className="min-w-[560px]">

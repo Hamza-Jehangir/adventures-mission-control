@@ -27,14 +27,14 @@ begin
   on conflict (id) do nothing;
 
   insert into public.user_roles (user_id, role)
-  values (new.id, 'intern')
+  values (new.id, 'management_trainee')
   on conflict (user_id, role) do nothing;
 
   select exists (
     select 1
     from public.user_roles
     where user_id = new.id
-      and role in ('super_admin', 'coordinator', 'track_lead', 'trainer', 'viewer')
+      and role in ('super_admin', 'admin', 'team_member')
   )
   into has_staff_role;
 

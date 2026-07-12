@@ -8,8 +8,7 @@ where email = 'kashif@adventures.studio';
 delete from public.user_roles
 where user_id in (
   select id from public.profiles where email = 'kashif@adventures.studio'
-)
-and role = 'intern';
+);
 
 insert into public.user_roles (user_id, role)
 select id, 'super_admin'

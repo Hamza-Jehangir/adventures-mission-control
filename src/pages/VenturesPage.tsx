@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Sparkles, Rocket, Flag, Target } from 'lucide-react'
+import { Plus, Sparkles, Rocket, Flag } from 'lucide-react'
 import { PageHeader } from '../components/TopBar'
 
 const filters = ['All', 'Mine', "I'm Helping", 'Active', 'Shipped'] as const
@@ -12,7 +12,7 @@ export function VenturesPage() {
       <div className="flex items-start justify-between mb-6">
         <PageHeader
           title="Ventures"
-          subtitle="Personal initiatives interns own end-to-end — with their own KPIs, targets, and milestones."
+          subtitle="Personal initiatives trainees own end-to-end, with their own KPIs, targets, and milestones."
         />
         <button
           type="button"
@@ -25,7 +25,7 @@ export function VenturesPage() {
 
       <div className="flex gap-3 mb-6 flex-wrap">
         {[
-          { label: 'Total', value: 1, icon: Sparkles },
+          { label: 'Total', value: 0, icon: Sparkles },
           { label: 'Active', value: 0, icon: Rocket },
           { label: 'Shipped', value: 0, icon: Flag },
         ].map(({ label, value, icon: Icon }) => (
@@ -57,24 +57,12 @@ export function VenturesPage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className="bg-gradient-to-br from-teal-50/50 to-white dark:from-teal-900/10 dark:to-[#161b22] rounded-2xl p-6 border border-teal-100/50 dark:border-teal-900/20 hover:shadow-md transition-shadow cursor-pointer">
-          <span className="inline-block px-2.5 py-0.5 mb-3 text-xs font-medium text-gray-500 bg-gray-100 dark:bg-gray-800 rounded-full">
-            Draft
-          </span>
-          <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-4">TEST</h3>
-          <div className="space-y-2 mb-6">
-            <div className="flex items-center gap-2 text-sm text-gray-500">
-              <Target className="w-4 h-4" />
-              KPI progress <span className="ml-auto font-medium text-gray-700 dark:text-gray-300">0%</span>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-gray-500">
-              <Flag className="w-4 h-4" />
-              Milestones <span className="ml-auto font-medium text-gray-700 dark:text-gray-300">0 (0/0)</span>
-            </div>
-          </div>
-          <div className="text-sm text-gray-400">Hamza Faheem</div>
-        </div>
+      <div className="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-[#161b22]/70 p-10 text-center">
+        <Sparkles className="mx-auto mb-3 h-8 w-8 text-teal-500" />
+        <h3 className="font-display text-lg font-semibold text-gray-900 dark:text-white">No ventures yet</h3>
+        <p className="mt-2 text-sm text-gray-500">
+          Ventures will appear here once they are created and connected to the backend.
+        </p>
       </div>
     </div>
   )

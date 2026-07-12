@@ -78,18 +78,3 @@ export function isTaskUnread(task: TaskItem): boolean {
 export function taskStatusLabel(status: TaskStatus): string {
   return TASK_STATUS_GROUPS.find((g) => g.key === status)?.label ?? status
 }
-
-export const initialTasks: TaskItem[] = [
-  {
-    id: 'task-1',
-    project: 'Abbasi.im',
-    title: 'AV mission control website improvement',
-    status: 'not_started',
-    priority: 'medium',
-    due: 'Jun 26',
-    read: false,
-    assignee: 'Hamza Faheem',
-    description:
-      'Revamp the Mission Control frontend to match the original AdVentures intern dashboard — tasks layout, branding, sign-in flow, and responsive polish across all pages.',
-  },
-]

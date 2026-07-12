@@ -53,7 +53,7 @@ export function TopBar() {
       <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200/60 dark:border-slate-800/60">
         <div className="flex items-center gap-1.5 text-xs font-semibold tracking-widest text-teal-600 dark:text-teal-400 uppercase">
           <Sparkles className="w-3.5 h-3.5" />
-          Intern View
+          Trainee View
         </div>
 
         <div className="flex items-center gap-2">

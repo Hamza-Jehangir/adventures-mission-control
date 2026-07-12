@@ -40,7 +40,7 @@ export function AdminRiskEnginePage() {
                       <h3 className="font-display font-semibold text-slate-900 dark:text-white">{intern.name}</h3>
                       <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-full">At risk</span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">{person?.department ?? 'Unassigned'} · {person?.role ?? 'Intern'}</p>
+                    <p className="text-xs text-slate-400 mt-1">{person?.department ?? 'Unassigned'} · {person?.role ?? 'Management Trainee'}</p>
                     <div className="flex flex-wrap gap-3 mt-3">
                       {presentDays <= 1 && (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">

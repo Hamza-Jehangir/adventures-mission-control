@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
       .eq('user_id', userData.user.id)
 
     const isStaff = (roles ?? []).some((row) =>
-      ['super_admin', 'coordinator', 'track_lead', 'trainer'].includes(row.role),
+      ['super_admin', 'admin', 'team_member'].includes(row.role),
     )
     if (!isStaff) return jsonResponse({ error: 'Forbidden.' }, 403)
 
@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
       interns: { full_name: string; email: string | null; profiles: { email: string } | null } | null
     }[])
       .map((row) => ({
-        name: row.interns?.full_name ?? 'Intern',
+        name: row.interns?.full_name ?? 'Participant',
         email: row.interns?.email ?? row.interns?.profiles?.email ?? '',
       }))
       .filter((recipient) => recipient.email.includes('@'))

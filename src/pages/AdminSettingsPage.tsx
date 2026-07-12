@@ -9,8 +9,8 @@ import { getPersonByEmail } from '../utils/peopleRegistry'
 
 export function AdminSettingsPage() {
   const navigate = useNavigate()
-  const { user, adminProfile, signOut } = useAuth()
-  const { peopleRegistry, setOwnAdminRole, setPersonRole, setPersonDepartment } = useAppData()
+  const { user, adminProfile, signOut, isAdmin } = useAuth()
+  const { peopleRegistry, setPersonRole, setPersonDepartment } = useAppData()
   const email = user?.email ?? ''
 
   const [name, setName] = useState(adminProfile?.name ?? 'Admin')
@@ -25,9 +25,7 @@ export function AdminSettingsPage() {
     setTimeout(() => setSaved(false), 2000)
   }
 
-  function handleRoleChange(role: AppRole) {
-    if (email) setOwnAdminRole(email, role)
-  }
+
 
   return (
     <div>
@@ -84,18 +82,11 @@ export function AdminSettingsPage() {
             <Shield className="w-4 h-4 text-violet-500" />
             Your role
           </h2>
-          <p className="text-sm text-gray-500 mb-4">Select your role in the organization.</p>
+          <p className="text-sm text-gray-500 mb-4">Your assigned role in the organization.</p>
           <div className="relative mb-6">
-            <select
-              value={currentRole}
-              onChange={(e) => handleRoleChange(e.target.value as AppRole)}
-              className="appearance-none w-full px-4 py-3 text-sm font-medium rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-[#0d1117] text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-400/50 cursor-pointer"
-            >
-              {APP_ROLES.map((role) => (
-                <option key={role} value={role}>{role}</option>
-              ))}
-            </select>
-            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <div className="w-full px-4 py-3 text-sm font-medium rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-[#0d1117] text-gray-500 cursor-not-allowed">
+              {currentRole}
+            </div>
           </div>
           <button
             type="button"
@@ -127,59 +118,61 @@ export function AdminSettingsPage() {
         </div>
       </div>
 
-      <div className="dashboard-card p-6">
-        <div className="flex items-center gap-2 mb-5">
-          <Users className="w-5 h-5 text-violet-500" />
-          <h2 className="font-display font-semibold text-slate-900 dark:text-white">Role Management</h2>
-        </div>
-        <p className="text-sm text-slate-500 mb-4">Manage roles and departments for everyone in the program.</p>
-        <div className="overflow-x-auto">
-          <div className="min-w-[640px]">
-            <div className="grid grid-cols-[1fr_150px_150px] gap-4 px-3 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
-              <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Name</span>
-              <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Role</span>
-              <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Department</span>
-            </div>
-            {peopleRegistry.map((person) => (
-              <div
-                key={person.id}
-                className="grid grid-cols-[1fr_150px_150px] gap-4 items-center px-3 py-3 border-b border-slate-50 dark:border-slate-800/60 last:border-0 hover:bg-slate-50/50 dark:hover:bg-slate-900/20"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-bold text-white shrink-0 ${
-                    person.kind === 'admin' ? 'bg-gradient-to-br from-violet-500 to-indigo-600' : 'bg-gradient-to-br from-teal-400 to-emerald-500'
-                  }`}>
-                    {person.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}
-                  </div>
-                  <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">{person.name}</span>
-                </div>
-                <div className="relative">
-                  <select
-                    value={person.role}
-                    onChange={(e) => setPersonRole(person.id, e.target.value as AppRole)}
-                    className="appearance-none w-full pl-2 pr-7 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 cursor-pointer"
-                  >
-                    {APP_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-                  </select>
-                  <ChevronDown className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
-                </div>
-                <div className="relative">
-                  <select
-                    value={person.department ?? ''}
-                    disabled={person.kind === 'admin'}
-                    onChange={(e) => setPersonDepartment(person.id, (e.target.value || null) as InternDepartment | null)}
-                    className="appearance-none w-full pl-2 pr-7 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 cursor-pointer disabled:opacity-40"
-                  >
-                    <option value="">—</option>
-                    {INTERN_DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                  <ChevronDown className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
-                </div>
+      {isAdmin && (
+        <div className="dashboard-card p-6">
+          <div className="flex items-center gap-2 mb-5">
+            <Users className="w-5 h-5 text-violet-500" />
+            <h2 className="font-display font-semibold text-slate-900 dark:text-white">Role Management</h2>
+          </div>
+          <p className="text-sm text-slate-500 mb-4">Manage roles and departments for everyone in the program.</p>
+          <div className="overflow-x-auto">
+            <div className="min-w-[640px]">
+              <div className="grid grid-cols-[1fr_150px_150px] gap-4 px-3 py-2 border-b border-slate-100 dark:border-slate-800 mb-1">
+                <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Name</span>
+                <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Role</span>
+                <span className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Department</span>
               </div>
-            ))}
+              {peopleRegistry.map((person) => (
+                <div
+                  key={person.id}
+                  className="grid grid-cols-[1fr_150px_150px] gap-4 items-center px-3 py-3 border-b border-slate-50 dark:border-slate-800/60 last:border-0 hover:bg-slate-50/50 dark:hover:bg-slate-900/20"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-bold text-white shrink-0 ${
+                      person.kind === 'admin' ? 'bg-gradient-to-br from-violet-500 to-indigo-600' : 'bg-gradient-to-br from-teal-400 to-emerald-500'
+                    }`}>
+                      {person.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}
+                    </div>
+                    <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">{person.name}</span>
+                  </div>
+                  <div className="relative">
+                    <select
+                      value={person.role}
+                      onChange={(e) => setPersonRole(person.id, e.target.value as AppRole)}
+                      className="appearance-none w-full pl-2 pr-7 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 cursor-pointer"
+                    >
+                      {APP_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                    <ChevronDown className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                  </div>
+                  <div className="relative">
+                    <select
+                      value={person.department ?? ''}
+                      disabled={person.kind === 'admin'}
+                      onChange={(e) => setPersonDepartment(person.id, (e.target.value || null) as InternDepartment | null)}
+                      className="appearance-none w-full pl-2 pr-7 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 cursor-pointer disabled:opacity-40"
+                    >
+                      <option value="">—</option>
+                      {INTERN_DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                    <ChevronDown className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

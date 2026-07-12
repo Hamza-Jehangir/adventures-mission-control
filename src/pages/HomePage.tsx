@@ -6,6 +6,7 @@ import {
 import { upcomingMeetings } from '../data/mockData'
 import { getOrgByName, canSubmitTask, taskStatusLabel, isTaskUnread } from '../data/projects'
 import { useAppData } from '../context/AppDataContext'
+import { useAuth } from '../context/AuthContext'
 import { formatTodayLong } from '../utils/dates'
 import { MetricTile } from '../components/ui/MetricTile'
 import { DashboardCard, CardHeader } from '../components/ui/DashboardCard'
@@ -30,8 +31,19 @@ function getGreeting() {
 
 export function HomePage() {
   const { attendance, checkIn, metrics, tasks, markTaskRead } = useAppData()
+  const { adminProfile, roles, profile } = useAuth()
   const dateRange = getAttendanceDateRange(30)
   const rate = attendanceRate(attendance)
+
+  // Derive name and role label from the live auth context
+  const firstName = adminProfile?.name.split(' ')[0]
+    ?? profile?.full_name?.split(' ')[0]
+    ?? 'Trainee'
+
+  const roleLabel = roles.includes('super_admin') ? 'Super Admin'
+    : roles.includes('admin') ? 'Admin'
+    : roles.includes('team_member') ? 'Team Member'
+    : 'Management Trainee'
 
   const attendanceSpark = buildAttendanceSparkline(attendance)
   const performanceSpark = buildPerformanceSparkline(metrics.performanceScore)
@@ -45,11 +57,11 @@ export function HomePage() {
           <div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 text-[10px] font-bold tracking-widest text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/30 rounded-full uppercase">
               <Sparkles className="w-3 h-3" />
-              Intern
+              {roleLabel}
             </span>
             <h1 className="font-display text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center flex-wrap gap-x-1">
               {getGreeting()},{' '}
-              <span className="gradient-text">Hamza.</span>
+              <span className="gradient-text">{firstName}.</span>
               <MoodEmoji />
             </h1>
             <p className="text-slate-500 dark:text-slate-400 mt-2">

@@ -51,7 +51,7 @@ export function AdminInternsPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-slate-900 dark:text-white truncate">{intern.name}</p>
-                  <p className="text-xs text-slate-400">{person?.department ?? 'Unassigned'} · {person?.role ?? 'Intern'}</p>
+                  <p className="text-xs text-slate-400">{person?.department ?? 'Unassigned'} · {person?.role ?? 'Management Trainee'}</p>
                 </div>
                 {redFlag && <Flag className="w-4 h-4 text-red-500 shrink-0" />}
               </div>
@@ -72,7 +72,7 @@ export function AdminInternsPage() {
                 </div>
                 <div>
                   <h2 className="font-display font-bold text-lg text-slate-900 dark:text-white">{selectedIntern.name}</h2>
-                  <p className="text-xs text-slate-400">{selectedPerson?.role ?? 'Intern'}</p>
+                  <p className="text-xs text-slate-400">{selectedPerson?.role ?? 'Management Trainee'}</p>
                 </div>
               </div>
               <button type="button" onClick={() => setSelectedId(null)} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">

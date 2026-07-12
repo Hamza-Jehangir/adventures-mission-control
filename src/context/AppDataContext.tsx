@@ -210,7 +210,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const meetingIdRef = useRef(Math.max(0, ...seedMeetings.map((m) => m.id)) + 1)
 
   // Derive actor identity from authenticated user for ledger entries
-  const { adminProfile, roles } = useAuth()
+  const { adminProfile, roles, user } = useAuth()
   const currentActorName = adminProfile?.name ?? 'Admin'
   const currentActorRole: string = roles.includes('super_admin') ? 'Super Admin'
     : roles.includes('admin') ? 'Admin'
@@ -430,7 +430,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
     setInternRoster((prev) =>
       prev.map((intern) => {
-        if (!isHamzaIntern(intern)) return intern
+        const isCurrentUser = (user?.id && intern.userId === user.id) || isHamzaIntern(intern)
+        if (!isCurrentUser) return intern
         void toggleBackendAttendance(intern.id, dateKey, time, true)
         return { ...intern, history: { ...intern.history, [dateKey]: time } }
       }),
@@ -447,10 +448,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       actorRole: 'Management Trainee',
       action: 'Checked in',
       category: 'check-in',
-      detail: `Intern check-in at ${time}`,
+      detail: `Trainee check-in at ${time}`,
     })
     triggerCelebration()
-  }, [evaluateDailyGoal, triggerCelebration, appendLedger, currentActorName])
+  }, [evaluateDailyGoal, triggerCelebration, appendLedger, currentActorName, user])
 
   const setInternAttendanceForDate = useCallback((internId: string, dateKey: string) => {
     const time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })

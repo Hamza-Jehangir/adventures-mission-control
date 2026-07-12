@@ -11,19 +11,13 @@ export const ADMIN_USERS: AdminProfile[] = [
   { email: 'sania@adventures.studio', name: 'Sania', initials: 'SA' },
 ]
 
-export const TOTAL_INTERNS = 24
+// PEOPLE_COUNTS intentionally removed — role counts are now derived
+// dynamically from the live peopleRegistry loaded from Supabase.
 
 export const DEFAULT_ADMIN_METRICS = {
   redFlags: 0,
   pendingSignUps: 0,
   applicationsToday: 0,
-}
-
-export const PEOPLE_COUNTS = {
-  superAdmins: 4,
-  admins: 2,
-  teamMembers: 5,
-  managementTrainees: 24,
 }
 
 export function isAdminEmail(email: string): boolean {

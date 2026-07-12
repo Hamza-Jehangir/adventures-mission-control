@@ -1,7 +1,7 @@
 import {
   createContext, useContext, useState, useCallback, useEffect, useMemo, type ReactNode,
 } from 'react'
-import { getAdminProfile, isAdminEmail, type AdminProfile } from '../data/adminConfig'
+import { getAdminProfile, type AdminProfile } from '../data/adminConfig'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 export type BackendRole =
@@ -46,40 +46,9 @@ interface AuthContextValue {
   signOut: () => Promise<void>
 }
 
-const STORAGE_KEY = 'adventures-auth'
 const googleAuthEnabled = import.meta.env.VITE_ENABLE_GOOGLE_AUTH !== 'false'
 
 const AuthContext = createContext<AuthContextValue | null>(null)
-
-const DEV_BYPASS_ACCOUNTS: Record<string, BackendRole[]> = {
-  'admin@adventures.com': ['super_admin'],
-  'trainee@adventures.com': ['management_trainee'],
-}
-
-function isDevBypassEmail(email?: string): email is keyof typeof DEV_BYPASS_ACCOUNTS {
-  return Boolean(email && DEV_BYPASS_ACCOUNTS[email.toLowerCase()])
-}
-
-function devBypassProfile(email: string): UserProfile {
-  return {
-    id: `dev-${email}`,
-    email,
-    full_name: email === 'admin@adventures.com' ? 'Developer Admin' : 'Developer Trainee',
-    status: 'approved',
-    rejection_reason: null,
-  }
-}
-
-function loadUser(): AuthUser | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as AuthUser
-    return parsed.email ? parsed : null
-  } catch {
-    return null
-  }
-}
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
@@ -96,20 +65,13 @@ function roleIsStaff(roles: BackendRole[]): boolean {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(() => loadUser())
+  const [user, setUser] = useState<AuthUser | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [roles, setRoles] = useState<BackendRole[]>([])
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured)
 
   const loadAccount = useCallback(async (nextUser: AuthUser | null) => {
     setUser(nextUser)
-
-    if (nextUser && isDevBypassEmail(nextUser.email)) {
-      setProfile(devBypassProfile(nextUser.email))
-      setRoles(DEV_BYPASS_ACCOUNTS[nextUser.email])
-      setAuthLoading(false)
-      return
-    }
 
     if (!nextUser || !isSupabaseConfigured || !supabase) {
       setProfile(null)
@@ -151,8 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void loadAccount({ email: sessionUser.email.toLowerCase(), id: sessionUser.id })
         return
       }
-      const storedUser = loadUser()
-      void loadAccount(storedUser && isDevBypassEmail(storedUser.email) ? storedUser : null)
+      void loadAccount(null)
     })
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -166,27 +127,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [loadAccount])
 
-  useEffect(() => {
-    if (user) localStorage.setItem(STORAGE_KEY, JSON.stringify(user))
-    else localStorage.removeItem(STORAGE_KEY)
-  }, [user])
-
   const signIn = useCallback(async (email: string, password: string) => {
     const trimmed = email.trim().toLowerCase()
     if (!trimmed) return { ok: false as const, error: 'Please enter your email address.' }
     if (!isValidEmail(trimmed)) return { ok: false as const, error: 'Please enter a valid email address.' }
-
-    if (isDevBypassEmail(trimmed)) {
-      const nextUser = { email: trimmed, id: `dev-${trimmed}` }
-      await loadAccount(nextUser)
-      const nextRoles = DEV_BYPASS_ACCOUNTS[trimmed]
-      return {
-        ok: true as const,
-        isAdmin: roleIsAdmin(nextRoles),
-        isStaff: roleIsStaff(nextRoles),
-        email: trimmed,
-      }
-    }
 
     if (!password) return { ok: false as const, error: 'Please enter your password.' }
     if (password.length < 6) return { ok: false as const, error: 'Password must be at least 6 characters.' }
@@ -215,8 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    setUser({ email: trimmed })
-    return { ok: true as const, isAdmin: isAdminEmail(trimmed), isStaff: isAdminEmail(trimmed), email: trimmed }
+    return { ok: false as const, error: 'Supabase is not configured. Email/password sign-in is unavailable.' }
   }, [loadAccount])
 
   const signUp = useCallback(async (email: string, password: string, fullName: string) => {
@@ -228,8 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (password.length < 6) return { ok: false as const, error: 'Password must be at least 6 characters.' }
 
     if (!isSupabaseConfigured || !supabase) {
-      setUser({ email: trimmed })
-      return { ok: true as const, message: 'Demo account created.' }
+      return { ok: false as const, error: 'Supabase is not configured. Account registration is unavailable.' }
     }
 
     const { error } = await supabase.auth.signUp({
@@ -292,9 +234,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await loadAccount(null)
   }, [loadAccount])
 
-  const isAdmin = user ? (isSupabaseConfigured ? roleIsAdmin(roles) : isAdminEmail(user.email)) : false
-  const isStaff = user ? (isSupabaseConfigured ? roleIsStaff(roles) : isAdminEmail(user.email)) : false
-  const isApproved = user ? (!isSupabaseConfigured || profile?.status === 'approved' || isAdmin) : false
+  const isAdmin = user ? (isSupabaseConfigured ? roleIsAdmin(roles) : false) : false
+  const isStaff = user ? (isSupabaseConfigured ? roleIsStaff(roles) : false) : false
+  const isApproved = user ? (isSupabaseConfigured && (profile?.status === 'approved' || isAdmin)) : false
   const isPendingApproval = user ? (isSupabaseConfigured && profile?.status !== 'approved' && !isAdmin) : false
   const fallbackAdminProfile = user ? getAdminProfile(user.email) : null
   const adminProfile = user

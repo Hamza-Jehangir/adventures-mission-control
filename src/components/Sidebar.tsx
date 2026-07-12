@@ -5,6 +5,8 @@ import {
 } from 'lucide-react'
 import { Logo } from './Logo'
 import { useAuth } from '../context/AuthContext'
+import { useAppData } from '../context/AppDataContext'
+import { getPersonByEmail } from '../utils/peopleRegistry'
 
 const navItems = [
   { to: '/dashboard', label: 'Home', icon: LayoutGrid, end: true },
@@ -48,7 +50,23 @@ function NavItem({
 
 export function Sidebar() {
   const navigate = useNavigate()
-  const { signOut } = useAuth()
+  const { signOut, adminProfile, user } = useAuth()
+  const { peopleRegistry } = useAppData()
+
+  // Derive display values from the live auth profile + people registry.
+  // Falls back gracefully if registry hasn't loaded yet.
+  const email = user?.email ?? ''
+  const person = getPersonByEmail(peopleRegistry, email)
+
+  const displayName = adminProfile?.name ?? person?.name ?? 'Management Trainee'
+  const initials = adminProfile?.initials
+    ?? (displayName !== 'Management Trainee'
+      ? displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
+      : 'MT')
+
+  // Use the role stored in the DB. If not yet loaded, default to the correct
+  // canonical label (never 'Intern').
+  const roleLabel = person?.role ?? 'Management Trainee'
 
   return (
     <aside className="dashboard-sidebar w-[240px] shrink-0 flex flex-col h-screen sticky top-0 overflow-hidden overflow-x-hidden">
@@ -79,13 +97,13 @@ export function Sidebar() {
       <div className="shrink-0 mx-3 mb-4 p-4 rounded-2xl bg-white/90 dark:bg-[#111820]/95 border border-slate-200/70 dark:border-slate-800/70 shadow-xl shadow-slate-900/10 dark:shadow-black/30">
         <NavLink to="/dashboard/settings" className="flex items-center gap-3 mb-3 group">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-400 to-indigo-500 flex items-center justify-center text-sm font-bold text-white shadow-sm">
-            HF
+            {initials}
           </div>
           <div className="min-w-0">
             <div className="text-sm font-semibold text-slate-900 dark:text-white truncate group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
-              Hamza Faheem
+              {displayName}
             </div>
-            <div className="text-xs text-slate-500">Intern</div>
+            <div className="text-xs text-slate-500">{roleLabel}</div>
           </div>
         </NavLink>
         <button

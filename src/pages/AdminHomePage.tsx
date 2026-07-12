@@ -12,7 +12,7 @@ import { MetricTile } from '../components/ui/MetricTile'
 import { DashboardCard, CardHeader } from '../components/ui/DashboardCard'
 import { ProgressRing } from '../components/ui/ProgressRing'
 import { getAttendanceDateRange } from '../utils/dates'
-import { DEFAULT_ADMIN_METRICS, PEOPLE_COUNTS } from '../data/adminConfig'
+import { DEFAULT_ADMIN_METRICS } from '../data/adminConfig'
 import { getOrgByName, taskStatusLabel, isTaskUnread } from '../data/projects'
 import { countRedFlags } from '../utils/internStats'
 
@@ -23,18 +23,11 @@ function getGreeting() {
   return 'Good evening'
 }
 
-const peopleRoles = [
-  { key: 'superAdmins', label: 'Super Admins', icon: Crown, color: 'from-violet-500 to-purple-600', count: PEOPLE_COUNTS.superAdmins },
-  { key: 'admins', label: 'Admins', icon: Shield, color: 'from-blue-500 to-indigo-600', count: PEOPLE_COUNTS.admins },
-  { key: 'teamMembers', label: 'Team Members', icon: Users, color: 'from-teal-500 to-emerald-600', count: PEOPLE_COUNTS.teamMembers },
-  { key: 'managementTrainees', label: 'Management Trainees', icon: Briefcase, color: 'from-orange-400 to-amber-500', count: PEOPLE_COUNTS.managementTrainees },
-] as const
-
 export function AdminHomePage() {
   const {
     adminAttendanceByEmail, adminCheckIn,
     noCheckInsCount, checkedInInternCount,
-    adminAllTasks, internRoster,
+    adminAllTasks, internRoster, peopleRegistry,
   } = useAppData()
   const { adminProfile, user } = useAuth()
   const email = user?.email ?? ''
@@ -48,6 +41,20 @@ export function AdminHomePage() {
   const redFlagsCount = countRedFlags(internRoster, adminAllTasks)
   const pendingTasks = adminAllTasks.filter((t) => t.status !== 'approved').length
   const unreadAdminTasks = adminAllTasks.filter(isTaskUnread).length
+
+  // Derive live role counts from Supabase-backed peopleRegistry
+  const totalInterns = internRoster.length
+  const superAdminsCount = peopleRegistry.filter((p) => p.role === 'Super Admin').length
+  const adminsCount = peopleRegistry.filter((p) => p.role === 'Admin').length
+  const teamMembersCount = peopleRegistry.filter((p) => p.role === 'Team Member').length
+  const managementTraineesCount = peopleRegistry.filter((p) => p.role === 'Management Trainee').length
+
+  const peopleRoles = [
+    { key: 'superAdmins', label: 'Super Admins', icon: Crown, color: 'from-violet-500 to-purple-600', count: superAdminsCount },
+    { key: 'admins', label: 'Admins', icon: Shield, color: 'from-blue-500 to-indigo-600', count: adminsCount },
+    { key: 'teamMembers', label: 'Team Members', icon: Users, color: 'from-teal-500 to-emerald-600', count: teamMembersCount },
+    { key: 'managementTrainees', label: 'Management Trainees', icon: Briefcase, color: 'from-orange-400 to-amber-500', count: managementTraineesCount },
+  ] as const
 
   return (
     <div className="space-y-6">
@@ -167,7 +174,9 @@ export function AdminHomePage() {
                   <>Not checked in yet</>
                 )}
               </div>
-              <p className="text-xs text-slate-400 mt-2">{checkedInInternCount} of 24 interns checked in</p>
+              <p className="text-xs text-slate-400 mt-2">
+                {checkedInInternCount} of {totalInterns > 0 ? totalInterns : '—'} trainees checked in
+              </p>
             </Link>
             <Link
               to="/admin/tasks"
@@ -211,10 +220,10 @@ export function AdminHomePage() {
         <DashboardCard accent="orange" padding="sm" className="lg:col-span-3 flex flex-col items-center justify-center text-center">
           <ProgressRing
             size={96}
-            value={Math.round((checkedInInternCount / 24) * 100)}
+            value={totalInterns > 0 ? Math.round((checkedInInternCount / totalInterns) * 100) : 0}
           />
           <p className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Workforce active</p>
-          <p className="mt-0.5 text-xs font-medium text-slate-500">{noCheckInsCount}/24 absent</p>
+          <p className="mt-0.5 text-xs font-medium text-slate-500">{noCheckInsCount}/{totalInterns} absent</p>
         </DashboardCard>
       </div>
 

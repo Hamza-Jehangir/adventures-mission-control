@@ -592,16 +592,40 @@ export async function createBackendTask(
 ) {
   if (!isSupabaseConfigured || !supabase) return null
 
-  // Look up intern row by full_name
-  const { data: internRow, error: internError } = await supabase
+  // Look up intern row by full_name (case-insensitive)
+  let internId: string | null = null
+  const { data: internByName, error: internError } = await supabase
     .from('interns')
     .select('id')
     .ilike('full_name', assigneeName.trim())
     .limit(1)
     .maybeSingle()
 
-  if (internError) {
-    console.warn('Intern lookup failed:', internError.message)
+  if (internError) console.warn('Intern name lookup failed:', internError.message)
+
+  if (internByName?.id) {
+    internId = internByName.id
+  } else {
+    // Fallback: look up by profile full_name → then find the linked intern
+    const { data: profileByName } = await supabase
+      .from('profiles')
+      .select('id')
+      .ilike('full_name', assigneeName.trim())
+      .limit(1)
+      .maybeSingle()
+
+    if (profileByName?.id) {
+      const { data: internByProfile } = await supabase
+        .from('interns')
+        .select('id')
+        .eq('user_id', profileByName.id)
+        .maybeSingle()
+      internId = internByProfile?.id ?? null
+    }
+  }
+
+  if (!internId) {
+    console.warn(`No intern/MT record found with name "${assigneeName}" — task will be created unassigned.`)
   }
 
   const { data: task, error: taskError } = await supabase
@@ -614,20 +638,19 @@ export async function createBackendTask(
     throw new Error(`Task creation failed: ${taskError?.message}`)
   }
 
-  if (internRow?.id) {
+  if (internId) {
     const { error: assignError } = await supabase
       .from('task_assignments')
-      .insert({ task_id: task.id, intern_id: internRow.id })
+      .insert({ task_id: task.id, intern_id: internId })
 
     if (assignError) {
       console.warn('Task assignment failed:', assignError.message)
     }
-  } else {
-    console.warn(`No intern found with name "${assigneeName}" — task created unassigned.`)
   }
 
   return task
 }
+
 
 export async function fetchTaskComments(taskId: string) {
   if (!isSupabaseConfigured || !supabase) return []
@@ -832,9 +855,47 @@ export async function loadBackendTasks(): Promise<TaskItem[] | null> {
   return ((data ?? []) as unknown as BackendTaskRow[]).map(mapBackendTask)
 }
 
+/**
+ * Get the intern_id for the currently authenticated user.
+ * This is the primary lookup for MT task actions (submit, mark read).
+ * Falls back to name-based lookup for backwards compat.
+ */
+async function getCurrentUserInternId(): Promise<string | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data: authData } = await supabase.auth.getUser()
+  if (!authData.user) return null
+
+  const { data, error } = await supabase
+    .from('interns')
+    .select('id')
+    .eq('user_id', authData.user.id)
+    .maybeSingle()
+
+  if (error) console.warn('Intern lookup by user_id failed:', error.message)
+  return data?.id ?? null
+}
+
+/**
+ * Find an intern_id assigned to a given task.
+ * First checks if the current user is assigned (most reliable).
+ * Falls back to name-matching for tasks assigned before user linking.
+ */
 async function findTaskInternId(taskId: string, assigneeName?: string): Promise<string | null> {
   if (!isSupabaseConfigured || !supabase) return null
 
+  // Primary: check if the current authenticated user has an assignment on this task
+  const currentInternId = await getCurrentUserInternId()
+  if (currentInternId) {
+    const { data: myAssignment } = await supabase
+      .from('task_assignments')
+      .select('intern_id')
+      .eq('task_id', taskId)
+      .eq('intern_id', currentInternId)
+      .maybeSingle()
+    if (myAssignment) return myAssignment.intern_id
+  }
+
+  // Fallback: name-based lookup (for tasks assigned before user_id was linked)
   const { data, error } = await supabase
     .from('task_assignments')
     .select('intern_id, interns(full_name)')
@@ -857,7 +918,7 @@ export async function submitBackendTask(
   if (!isSupabaseConfigured || !supabase) return
   const internId = await findTaskInternId(taskId, assigneeName)
   if (!internId) {
-    throw new Error('Task submit failed: You are not assigned to this task.')
+    throw new Error('Task submit failed: Your account is not linked to a participant record. Please contact your admin.')
   }
 
   const { error: submissionError } = await supabase.from('task_submissions').insert({

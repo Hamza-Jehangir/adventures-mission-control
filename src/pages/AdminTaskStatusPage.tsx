@@ -24,7 +24,7 @@ export function AdminTaskStatusPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Task Status" subtitle="Overview of all tasks across interns and seniors." />
+      <PageHeader title="Task Status" subtitle="Overview of all tasks across trainees and team members." />
 
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {byStatus.map(({ key, label, color, tasks }) => (

@@ -37,7 +37,7 @@ export function AdminTrainingPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Training" subtitle="Track intern progress and issue certificates." />
+      <PageHeader title="Training" subtitle="Track trainee progress and issue certificates." />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-4 dashboard-card p-4">
@@ -127,7 +127,7 @@ export function AdminTrainingPage() {
         {showCertForm && (
           <form onSubmit={handleGenerateCert} className="space-y-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-900/30 border border-slate-100 dark:border-slate-800">
             <select value={certIntern} onChange={(e) => setCertIntern(e.target.value)} required className="w-full px-4 py-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50">
-              <option value="">Choose an intern...</option>
+              <option value="">Choose a trainee...</option>
               {internOptions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
             </select>
             <textarea value={certDescription} onChange={(e) => setCertDescription(e.target.value)} placeholder="Certificate description..." rows={3} required className="w-full px-4 py-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 resize-none" />

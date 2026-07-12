@@ -1,6 +1,6 @@
 -- Patch 006: Fix management_trainee task pipeline
 -- 1. Fix handle_new_user trigger (was inserting invalid role 'intern')
--- 2. Backfill missing interns rows for approved management_trainee users
+-- 2. Backfill missing interns rows for approved management_trainee/team_member users
 -- 3. Create task-attachments storage bucket
 -- 4. Enable task_assignments RLS read for interns
 -- Run in Supabase SQL Editor.
@@ -86,7 +86,7 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 
 -- ============================================================
--- 2. Backfill: create interns rows for approved management_trainee
+-- 2. Backfill: create interns rows for approved management_trainee/team_member
 --    users who don't already have one.
 --    This fixes existing users who signed up before the trigger was fixed.
 -- ============================================================
@@ -101,7 +101,7 @@ select
   p.email,
   'active' as status
 from public.profiles p
-join public.user_roles ur on ur.user_id = p.id and ur.role = 'management_trainee'
+join public.user_roles ur on ur.user_id = p.id and ur.role in ('management_trainee', 'team_member')
 where not exists (
   select 1 from public.interns i where i.user_id = p.id
 )

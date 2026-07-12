@@ -10,7 +10,7 @@ export function AdminRiskEnginePage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Risk Engine" subtitle="Interns flagged for low attendance, performance, or late submissions." />
+      <PageHeader title="Risk Engine" subtitle="Trainees flagged for low attendance, performance, or late submissions." />
 
       {atRisk.length === 0 ? (
         <div className="dashboard-card p-12 text-center">
@@ -18,7 +18,7 @@ export function AdminRiskEnginePage() {
             <TrendingDown className="w-7 h-7 text-emerald-500" />
           </div>
           <h3 className="font-display font-semibold text-slate-800 dark:text-slate-200">All clear</h3>
-          <p className="text-sm text-slate-500 mt-2">No interns currently flagged at risk.</p>
+          <p className="text-sm text-slate-500 mt-2">No trainees currently flagged at risk.</p>
         </div>
       ) : (
         <div className="space-y-3">

@@ -53,7 +53,7 @@ export function LandingPage() {
         <h1 className="font-display text-5xl md:text-6xl lg:text-7xl font-extrabold leading-[1.08] tracking-tight text-slate-900 dark:text-white mb-6">
           The command center
           <br />
-          <span className="gradient-text">for every intern, every task.</span>
+          <span className="gradient-text">for every trainee, every task.</span>
         </h1>
 
         <p className="text-lg md:text-xl text-slate-500 dark:text-slate-400 max-w-2xl mx-auto mb-12 leading-relaxed font-light">
@@ -76,7 +76,7 @@ export function LandingPage() {
             Everything your cohort needs
           </h2>
           <p className="text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
-            One platform for daily work, growth, and visibility — designed for interns and leads alike.
+            One platform for daily work, growth, and visibility — designed for trainees and team leads alike.
           </p>
         </div>
 

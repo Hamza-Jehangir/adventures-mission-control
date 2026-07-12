@@ -475,11 +475,11 @@ begin
     lower(p.email),
     'active'
   from public.profiles p
-  where not exists (
+  where exists (
     select 1
     from public.user_roles ur
     where ur.user_id = p.id
-      and ur.role in ('super_admin', 'admin', 'team_member')
+      and ur.role in ('management_trainee', 'team_member')
   )
   and not exists (
     select 1

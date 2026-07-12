@@ -42,6 +42,9 @@ export function isAtRisk(intern: InternRecord, tasks: TaskItem[]): boolean {
   const hasTrackedAttendance = Object.keys(intern.history).length > 0
   if (!hasTrackedAttendance) return false
 
+  const trackedDays = Object.keys(intern.history).length
+  if (trackedDays < 3) return false
+
   const presentDays = internPresentDays(intern, RED_FLAG_WINDOW_DAYS)
   const mine = tasks.filter((t) => t.assignee === intern.name)
   const revisions = mine.filter((t) => t.status === 'needs_revision').length

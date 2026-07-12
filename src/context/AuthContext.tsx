@@ -70,17 +70,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [roles, setRoles] = useState<BackendRole[]>([])
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured)
 
-  const loadAccount = useCallback(async (nextUser: AuthUser | null) => {
+  const loadAccount = useCallback(async (nextUser: AuthUser | null, background = false) => {
     setUser(nextUser)
 
     if (!nextUser || !isSupabaseConfigured || !supabase) {
       setProfile(null)
       setRoles([])
-      setAuthLoading(false)
+      if (!background) setAuthLoading(false)
       return
     }
 
-    setAuthLoading(true)
+    if (!background) setAuthLoading(true)
     const [{ data: profileData, error: profileError }, { data: roleData, error: roleError }] = await Promise.all([
       supabase
         .from('profiles')
@@ -98,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     setProfile((profileData as UserProfile | null) ?? null)
     setRoles(((roleData ?? []).map((row) => row.role) as BackendRole[]) ?? [])
-    setAuthLoading(false)
+    if (!background) setAuthLoading(false)
   }, [])
 
   useEffect(() => {
@@ -118,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const sessionUser = session?.user
-      void loadAccount(sessionUser?.email ? { email: sessionUser.email.toLowerCase(), id: sessionUser.id } : null)
+      void loadAccount(sessionUser?.email ? { email: sessionUser.email.toLowerCase(), id: sessionUser.id } : null, true)
     })
 
     return () => {
@@ -224,7 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data } = await supabase.auth.getUser()
     const sessionUser = data.user
-    await loadAccount(sessionUser?.email ? { email: sessionUser.email.toLowerCase(), id: sessionUser.id } : null)
+    await loadAccount(sessionUser?.email ? { email: sessionUser.email.toLowerCase(), id: sessionUser.id } : null, true)
   }, [loadAccount])
 
   const signOut = useCallback(async () => {

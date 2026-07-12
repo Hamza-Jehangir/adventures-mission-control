@@ -55,6 +55,53 @@ import {
   loadBackendTasks,
   loadBackendTrainingNotes,
   markAllBackendNotificationsRead,
+import { isTaskUnread, type TaskItem, type TaskStatus, type TaskSubmission } from '../data/projects'
+import { toDateKey } from '../utils/dates'
+import { useAuth } from './AuthContext'
+import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import {
+  loadAttendance, saveAttendance, loadDailyProgress, saveDailyProgress,
+  type AttendanceState, type DailyProgress,
+} from '../utils/storage'
+import {
+  loadAllAdminAttendance, saveAllAdminAttendance, getAdminAttendance, adminCheckInRecord,
+} from '../utils/adminStorage'
+import type {
+  AdminProject, AdminTrainingNote, AdminCertificate, KnowledgeCategory, ProjectDepartment,
+} from '../data/adminContent'
+import {
+  DEFAULT_KNOWLEDGE_CATEGORIES, type KnowledgeLink, type KnowledgeLinkType,
+} from '../data/adminContent'
+import {
+  updatePersonRole, updatePersonDepartment,
+} from '../utils/peopleRegistry'
+import {
+  countPresentToday,
+} from '../utils/internStorage'
+import type { PersonEntry } from '../data/roles'
+import type { AppRole, InternDepartment } from '../data/roles'
+import { createLedgerEntry, type LedgerEntry } from '../utils/ledger'
+import { useDebouncedSave } from '../utils/useDebouncedSave'
+import {
+  addBackendKnowledgeLink,
+  appendBackendLedger,
+  createBackendMeeting,
+  createBackendProject,
+  createBackendTask,
+  deleteBackendKnowledgeLink,
+  deleteBackendProject,
+  issueBackendCertificate,
+  loadBackendCertificates,
+  loadBackendInternRoster,
+  loadBackendKnowledge,
+  loadBackendLedger,
+  loadBackendMeetings,
+  loadBackendNotifications,
+  loadBackendPeopleRegistry,
+  loadBackendProjects,
+  loadBackendTasks,
+  loadBackendTrainingNotes,
+  markAllBackendNotificationsRead,
   markBackendTaskRead,
   markBackendNotificationRead,
   publishBackendTrainingNote,
@@ -62,6 +109,13 @@ import {
   submitBackendTask,
   toggleBackendAttendance,
   updateBackendPersonRole,
+  loadBackendVentures,
+  createBackendVenture,
+  updateBackendVentureStatus,
+  updateBackendVentureKpi,
+  toggleBackendMilestone,
+  deleteBackendVenture,
+  type Venture,
 } from '../services/backendData'
 
 interface MetricsState {
@@ -127,6 +181,12 @@ interface AppDataContextValue {
   setPersonDepartment: (personId: string, department: InternDepartment | null) => void
   setOwnAdminRole: (email: string, role: AppRole) => void
   activityLedger: LedgerEntry[]
+  ventures: Venture[]
+  createVenture: (input: { title: string; description: string; kpiTarget: string; tags: string[]; milestones: string[] }) => Promise<void>
+  updateVentureStatus: (id: string, status: Venture['status']) => Promise<void>
+  updateVentureKpi: (id: string, kpiCurrent: string) => Promise<void>
+  toggleVentureMilestone: (id: string, done: boolean) => Promise<void>
+  deleteVenture: (id: string) => Promise<void>
 }
 
 const AppDataContext = createContext<AppDataContextValue | null>(null)
@@ -184,6 +244,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [knowledgeCategories, setKnowledgeCategories] = useState<KnowledgeCategory[]>([])
   const [peopleRegistry, setPeopleRegistry] = useState<PersonEntry[]>([])
   const [activityLedger, setActivityLedger] = useState<LedgerEntry[]>([])
+  const [ventures, setVentures] = useState<Venture[]>([])
   const projectIdRef = useRef(1)
   const certIdRef = useRef(1)
   const [celebrating, setCelebrating] = useState(false)
@@ -217,6 +278,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           remoteTasks,
           remotePeopleRegistry,
           remoteNotifications,
+          remoteVentures,
         ] = await Promise.all([
           loadBackendProjects(),
           loadBackendTrainingNotes(),
@@ -228,6 +290,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           loadBackendTasks(),
           loadBackendPeopleRegistry(),
           loadBackendNotifications(),
+          loadBackendVentures(),
         ])
 
         if (cancelled) return
@@ -262,6 +325,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           : DEFAULT_KNOWLEDGE_CATEGORIES,
       )
       if (remoteActivityLedger) setActivityLedger(remoteActivityLedger)
+      if (remoteVentures) setVentures(remoteVentures)
       } catch (err) {
         console.error('Failed to hydrate AppDataContext from Supabase:', err)
       }
@@ -339,6 +403,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
                 meetingIdRef.current = Math.max(meetingIdRef.current, ...data.map((m) => m.id)) + 1
               }
             })
+          } else if (table === 'ventures' || table === 'venture_milestones') {
+            void loadBackendVentures().then((data) => {
+              if (data) setVentures(data)
+            })
           }
         }
       )
@@ -352,7 +420,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, [user?.id])
 
   // Only persist trainee-side UI progress locally.
-  // All admin data (meetings, projects, training, certs, knowledge, ledger)
   // is now owned by Supabase — do NOT write it back to localStorage.
   useDebouncedSave(attendance, (v) => {
     saveAttendance(v)
@@ -888,6 +955,34 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const unreadNotificationCount = notifications.filter((n) => !n.read).length
   const unreadInboxCount = inbox.filter((m) => m.unread).length
 
+  const createVenture = useCallback(async (input: { title: string; description: string; kpiTarget: string; tags: string[]; milestones: string[] }) => {
+    const v = await createBackendVenture(input)
+    if (v) setVentures((prev) => [v, ...prev])
+  }, [])
+
+  const updateVentureStatus = useCallback(async (id: string, status: Venture['status']) => {
+    setVentures((prev) => prev.map((v) => v.id === id ? { ...v, status, shippedAt: status === 'shipped' ? new Date().toISOString() : v.shippedAt } : v))
+    await updateBackendVentureStatus(id, status)
+  }, [])
+
+  const updateVentureKpi = useCallback(async (id: string, kpiCurrent: string) => {
+    setVentures((prev) => prev.map((v) => v.id === id ? { ...v, kpiCurrent } : v))
+    await updateBackendVentureKpi(id, kpiCurrent)
+  }, [])
+
+  const toggleVentureMilestone = useCallback(async (id: string, done: boolean) => {
+    setVentures((prev) => prev.map((v) => ({
+      ...v,
+      milestones: v.milestones.map((m) => m.id === id ? { ...m, done } : m)
+    })))
+    await toggleBackendMilestone(id, done)
+  }, [])
+
+  const deleteVenture = useCallback(async (id: string) => {
+    setVentures((prev) => prev.filter((v) => v.id !== id))
+    await deleteBackendVenture(id)
+  }, [])
+
   const value = useMemo(
     () => ({
       attendance,
@@ -934,6 +1029,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setPersonDepartment,
       setOwnAdminRole,
       activityLedger,
+      ventures,
+      createVenture,
+      updateVentureStatus,
+      updateVentureKpi,
+      toggleVentureMilestone,
+      deleteVenture,
     }),
     [
       attendance, checkIn, inbox, notifications, unreadNotificationCount, unreadInboxCount,
@@ -944,7 +1045,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       createAdminMeeting, adminAttendanceByEmail, adminCheckIn, adminProjects, createAdminProject,
       deleteAdminProject, adminTrainingNotes, publishTrainingNote, adminCertificates, issueCertificate,
       knowledgeCategories, addKnowledgeLink, deleteKnowledgeLink, peopleRegistry, setPersonRole, setPersonDepartment,
-      setOwnAdminRole, activityLedger,
+      setOwnAdminRole, activityLedger, ventures, createVenture, updateVentureStatus,
+      updateVentureKpi, toggleVentureMilestone, deleteVenture,
     ],
   )
 

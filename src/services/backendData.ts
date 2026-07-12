@@ -1051,3 +1051,179 @@ export async function rejectBackendUser(userId: string, reason: string): Promise
   }
   return true
 }
+
+// ─── Ventures ────────────────────────────────────────────────────────────────
+
+export interface VentureMilestone {
+  id: string
+  title: string
+  done: boolean
+  dueAt: string | null
+}
+
+export interface Venture {
+  id: string
+  ownerId: string
+  ownerName?: string
+  title: string
+  description: string
+  status: 'active' | 'paused' | 'shipped'
+  kpiTarget: string
+  kpiCurrent: string
+  tags: string[]
+  shippedAt: string | null
+  createdAt: string
+  milestones: VentureMilestone[]
+}
+
+type VentureRow = {
+  id: string
+  owner_id: string
+  title: string
+  description: string | null
+  status: string
+  kpi_target: string | null
+  kpi_current: string | null
+  tags: string[]
+  shipped_at: string | null
+  created_at: string
+  profiles: { full_name: string | null } | null
+  venture_milestones: { id: string; title: string; done: boolean; due_at: string | null }[]
+}
+
+function mapVentureRow(row: VentureRow): Venture {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    ownerName: row.profiles?.full_name ?? undefined,
+    title: row.title,
+    description: row.description ?? '',
+    status: (row.status as Venture['status']) ?? 'active',
+    kpiTarget: row.kpi_target ?? '',
+    kpiCurrent: row.kpi_current ?? '',
+    tags: row.tags ?? [],
+    shippedAt: row.shipped_at,
+    createdAt: row.created_at,
+    milestones: (row.venture_milestones ?? []).map((m) => ({
+      id: m.id,
+      title: m.title,
+      done: m.done,
+      dueAt: m.due_at,
+    })),
+  }
+}
+
+export async function loadBackendVentures(): Promise<Venture[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+
+  const { data, error } = await supabase
+    .from('ventures')
+    .select(`
+      id, owner_id, title, description, status,
+      kpi_target, kpi_current, tags, shipped_at, created_at,
+      profiles:owner_id(full_name),
+      venture_milestones(id, title, done, due_at)
+    `)
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    console.warn('Supabase ventures load failed:', error.message)
+    return null
+  }
+
+  return (data ?? []).map((row) => mapVentureRow(row as unknown as VentureRow))
+}
+
+export async function createBackendVenture(input: {
+  title: string
+  description: string
+  kpiTarget: string
+  tags: string[]
+  milestones: string[]  // just titles for initial creation
+}): Promise<Venture | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+
+  const { data: authData } = await supabase.auth.getUser()
+  if (!authData.user) return null
+
+  const { data, error } = await supabase
+    .from('ventures')
+    .insert({
+      owner_id: authData.user.id,
+      title: input.title.trim(),
+      description: input.description.trim(),
+      kpi_target: input.kpiTarget.trim(),
+      tags: input.tags,
+    })
+    .select('id, owner_id, title, description, status, kpi_target, kpi_current, tags, shipped_at, created_at')
+    .single()
+
+  if (error || !data) {
+    console.warn('Supabase venture create failed:', error?.message)
+    return null
+  }
+
+  // Insert initial milestones
+  if (input.milestones.length > 0) {
+    const { error: msError } = await supabase.from('venture_milestones').insert(
+      input.milestones.filter(Boolean).map((title) => ({ venture_id: data.id, title })),
+    )
+    if (msError) console.warn('Supabase venture milestones insert failed:', msError.message)
+  }
+
+  // Reload with milestones
+  const full = await loadBackendVentureById(data.id)
+  return full
+}
+
+async function loadBackendVentureById(id: string): Promise<Venture | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('ventures')
+    .select(`
+      id, owner_id, title, description, status,
+      kpi_target, kpi_current, tags, shipped_at, created_at,
+      profiles:owner_id(full_name),
+      venture_milestones(id, title, done, due_at)
+    `)
+    .eq('id', id)
+    .single()
+  if (error || !data) return null
+  return mapVentureRow(data as unknown as VentureRow)
+}
+
+export async function updateBackendVentureStatus(
+  id: string,
+  status: Venture['status'],
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return
+  const update: Record<string, unknown> = { status }
+  if (status === 'shipped') update.shipped_at = new Date().toISOString()
+  const { error } = await supabase.from('ventures').update(update).eq('id', id)
+  if (error) console.warn('Supabase venture status update failed:', error.message)
+}
+
+export async function updateBackendVentureKpi(
+  id: string,
+  kpiCurrent: string,
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return
+  const { error } = await supabase.from('ventures').update({ kpi_current: kpiCurrent }).eq('id', id)
+  if (error) console.warn('Supabase venture KPI update failed:', error.message)
+}
+
+export async function toggleBackendMilestone(
+  milestoneId: string,
+  done: boolean,
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return
+  const { error } = await supabase.from('venture_milestones').update({ done }).eq('id', milestoneId)
+  if (error) console.warn('Supabase milestone toggle failed:', error.message)
+}
+
+export async function deleteBackendVenture(id: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return
+  const { error } = await supabase.from('ventures').delete().eq('id', id)
+  if (error) console.warn('Supabase venture delete failed:', error.message)
+}
+

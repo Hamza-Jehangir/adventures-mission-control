@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import {
   X, Calendar, Flag, Send, User, Paperclip, MessageSquare,
-  Upload, Trash2, File, CheckCircle2, Clock, PlayCircle, AlertCircle
+  Upload, Trash2, File, CheckCircle2, Clock, PlayCircle, AlertCircle, Download
 } from 'lucide-react'
 import type { TaskItem, TaskStatus } from '../../data/projects'
 import { useAuth } from '../../context/AuthContext'
@@ -77,7 +77,8 @@ export function TaskDetailPanel({ task, onClose, onSubmit, onMarkRead }: TaskDet
     fetchTaskAttachments(task.id).then(data => setAttachments(data as any[]))
 
     return () => { document.body.style.overflow = '' }
-  }, [task?.id, onMarkRead, task])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task?.id])
 
   useEffect(() => {
     if (!task) return
@@ -319,14 +320,28 @@ export function TaskDetailPanel({ task, onClose, onSubmit, onMarkRead }: TaskDet
                           <p className="text-xs text-slate-400">{formatFileSize(att.file_size)} • {att.profiles?.full_name || 'Unknown'}</p>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteAttachment(att.id)}
-                        className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg transition-colors"
-                        aria-label="Delete attachment"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        {att.file_url && (
+                          <a
+                            href={att.file_url}
+                            download={att.file_name}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="p-1.5 text-slate-400 hover:text-teal-600 rounded-lg transition-colors"
+                            title="Download file"
+                          >
+                            <Download className="w-4 h-4" />
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAttachment(att.id)}
+                          className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg transition-colors"
+                          aria-label="Delete attachment"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </li>
                   ))}
                 </ul>

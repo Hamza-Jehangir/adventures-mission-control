@@ -589,6 +589,7 @@ export async function createBackendTask(
   description: string,
   assigneeName: string,
   projectId?: string,
+  priority: 'low' | 'medium' | 'high' = 'medium',
 ) {
   if (!isSupabaseConfigured || !supabase) return null
 
@@ -630,7 +631,7 @@ export async function createBackendTask(
 
   const { data: task, error: taskError } = await supabase
     .from('tasks')
-    .insert({ title, description: description || null, project_id: projectId || null })
+    .insert({ title, description: description || null, project_id: projectId || null, priority })
     .select('id, title, description, status, priority, due_at, project_id, created_at')
     .single()
 

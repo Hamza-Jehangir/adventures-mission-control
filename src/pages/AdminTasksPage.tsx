@@ -195,17 +195,19 @@ export function AdminTasksPage() {
   const [createDesc, setCreateDesc] = useState('')
   const [createAssignee, setCreateAssignee] = useState('')
   const [createProject, setCreateProject] = useState('')
+  const [createPriority, setCreatePriority] = useState<'low' | 'medium' | 'high'>('medium')
 
   const { adminAllTasks, updateTaskStatus, createAdminTask, internRoster, adminProjects } = useAppData()
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!createTitle || !createAssignee) return
-    await createAdminTask(createTitle, createDesc, createAssignee, createProject || undefined)
+    await createAdminTask(createTitle, createDesc, createAssignee, createProject || undefined, createPriority)
     setCreateTitle('')
     setCreateDesc('')
     setCreateAssignee('')
     setCreateProject('')
+    setCreatePriority('medium')
     setShowCreateForm(false)
   }
 
@@ -319,7 +321,7 @@ export function AdminTasksPage() {
                 {adminProjects.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
               </select>
             </div>
-            <div className="md:col-span-2">
+            <div>
               <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">Assignee</label>
               <select
                 value={createAssignee}
@@ -329,6 +331,18 @@ export function AdminTasksPage() {
               >
                 <option value="">Select Assignee...</option>
                 {internRoster.map(intern => <option key={intern.id} value={intern.name}>{intern.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">Priority</label>
+              <select
+                value={createPriority}
+                onChange={e => setCreatePriority(e.target.value as 'low' | 'medium' | 'high')}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg text-sm"
+              >
+                <option value="low">🟢 Low</option>
+                <option value="medium">🔵 Medium</option>
+                <option value="high">🔴 High</option>
               </select>
             </div>
             <div className="md:col-span-2">

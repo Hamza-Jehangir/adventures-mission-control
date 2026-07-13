@@ -8,53 +8,7 @@ import {
   type AdminMeeting,
 } from '../data/mockData'
 import type { InternRecord } from '../data/interns'
-import { isTaskUnread, type TaskItem, type TaskStatus, type TaskSubmission } from '../data/projects'
-import { toDateKey } from '../utils/dates'
-import { useAuth } from './AuthContext'
-import { isSupabaseConfigured, supabase } from '../lib/supabase'
-import {
-  loadAttendance, saveAttendance, loadDailyProgress, saveDailyProgress,
-  type AttendanceState, type DailyProgress,
-} from '../utils/storage'
-import {
-  loadAllAdminAttendance, saveAllAdminAttendance, getAdminAttendance, adminCheckInRecord,
-} from '../utils/adminStorage'
-import type {
-  AdminProject, AdminTrainingNote, AdminCertificate, KnowledgeCategory, ProjectDepartment,
-} from '../data/adminContent'
-import {
-  DEFAULT_KNOWLEDGE_CATEGORIES, type KnowledgeLink, type KnowledgeLinkType,
-} from '../data/adminContent'
-import {
-  updatePersonRole, updatePersonDepartment,
-} from '../utils/peopleRegistry'
-import {
-  countPresentToday,
-} from '../utils/internStorage'
-import type { PersonEntry } from '../data/roles'
-import type { AppRole, InternDepartment } from '../data/roles'
-import { createLedgerEntry, type LedgerEntry } from '../utils/ledger'
-import { useDebouncedSave } from '../utils/useDebouncedSave'
-import {
-  addBackendKnowledgeLink,
-  appendBackendLedger,
-  createBackendMeeting,
-  createBackendProject,
-  createBackendTask,
-  deleteBackendKnowledgeLink,
-  deleteBackendProject,
-  issueBackendCertificate,
-  loadBackendCertificates,
-  loadBackendInternRoster,
-  loadBackendKnowledge,
-  loadBackendLedger,
-  loadBackendMeetings,
-  loadBackendNotifications,
-  loadBackendPeopleRegistry,
-  loadBackendProjects,
-  loadBackendTasks,
-  loadBackendTrainingNotes,
-  markAllBackendNotificationsRead,
+
 import { isTaskUnread, type TaskItem, type TaskStatus, type TaskSubmission } from '../data/projects'
 import { toDateKey } from '../utils/dates'
 import { useAuth } from './AuthContext'
@@ -147,7 +101,7 @@ interface AppDataContextValue {
   metrics: MetricsState
   tasks: TaskItem[]
   submitTask: (id: string, submission: Omit<TaskSubmission, 'submittedAt'>) => void
-  createAdminTask: (title: string, description: string, assigneeName: string, projectId?: string) => Promise<void>
+  createAdminTask: (title: string, description: string, assigneeName: string, projectId?: string, priority?: 'low' | 'medium' | 'high') => Promise<void>
   updateTaskStatus: (id: string, status: TaskStatus) => void
   reviewTaskStatus: (id: string, status: 'needs_revision' | 'approved') => void
   markTaskRead: (id: string) => void
@@ -606,11 +560,28 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   )
 
   const markTaskRead = useCallback((id: string) => {
-    const updater = (t: TaskItem) => (t.id === id && !t.read ? { ...t, read: true } : t)
-    setTasks((prev) => prev.map(updater))
-    setAdminAllTasks((prev) => prev.map(updater))
-    const targetTask = tasks.find((task) => task.id === id) ?? adminAllTasks.find((task) => task.id === id)
-    void markBackendTaskRead(id, targetTask?.assignee)
+    let changed = false
+    const updater = (t: TaskItem) => {
+      if (t.id === id && !t.read) {
+        changed = true
+        return { ...t, read: true }
+      }
+      return t
+    }
+    
+    setTasks((prev) => {
+      const next = prev.map(updater)
+      return changed ? next : prev
+    })
+    setAdminAllTasks((prev) => {
+      const next = prev.map(updater)
+      return changed ? next : prev
+    })
+    
+    if (changed) {
+      const targetTask = tasks.find((task) => task.id === id) ?? adminAllTasks.find((task) => task.id === id)
+      void markBackendTaskRead(id, targetTask?.assignee)
+    }
   }, [adminAllTasks, tasks])
 
   const updateTaskStatus = useCallback(async (id: string, status: TaskStatus) => {
@@ -658,6 +629,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     description: string,
     assigneeName: string,
     projectId?: string,
+    priority: 'low' | 'medium' | 'high' = 'medium',
   ) => {
     // Resolve project title from local state immediately (for offline / pre-DB path)
     const projectTitle = projectId
@@ -671,7 +643,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       project: projectTitle,
       title,
       status: 'not_started',
-      priority: 'medium',
+      priority,
       due: undefined,
       read: true,
       assignee: assigneeName,
@@ -683,7 +655,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     setTasks((prev) => [optimisticTask, ...prev])
 
     try {
-      const newTask = await createBackendTask(title, description, assigneeName, projectId)
+      const newTask = await createBackendTask(title, description, assigneeName, projectId, priority)
       if (newTask) {
         // Replace the optimistic entry with the real DB row (preserving sort order)
         const realTask: TaskItem = {

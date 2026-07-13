@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import {
-  X, Calendar, Flag, FileText, MessageSquare, File, ChevronDown, CheckCircle2, RotateCcw,
+  X, Calendar, Flag, FileText, MessageSquare, File, ChevronDown, CheckCircle2, RotateCcw, Download, Send,
 } from 'lucide-react'
 import type { TaskItem } from '../../data/projects'
 import { taskStatusLabel, getOrgByName } from '../../data/projects'
+import { fetchTaskAttachments, fetchTaskComments, postTaskComment } from '../../services/backendData'
+import { useAuth } from '../../context/AuthContext'
 
 interface AdminTaskReviewPanelProps {
   task: TaskItem | null
@@ -17,15 +19,50 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+async function triggerDownload(url: string, filename: string) {
+  try {
+    const response = await fetch(url)
+    const blob = await response.blob()
+    const blobUrl = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = blobUrl
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(blobUrl)
+  } catch {
+    // Fallback: open in new tab if fetch fails
+    window.open(url, '_blank')
+  }
+}
+
 export function AdminTaskReviewPanel({ task, onClose, onReview }: AdminTaskReviewPanelProps) {
+  const { profile } = useAuth()
   const [decision, setDecision] = useState<'needs_revision' | 'approved'>('approved')
+  const [attachments, setAttachments] = useState<any[]>([])
+  const [comments, setComments] = useState<any[]>([])
+  const [commentInput, setCommentInput] = useState('')
+  const [postingComment, setPostingComment] = useState(false)
+  const commentEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!task) return
     setDecision('approved')
+    setCommentInput('')
     document.body.style.overflow = 'hidden'
+
+    if (!task.id.startsWith('temp-')) {
+      fetchTaskAttachments(task.id).then(data => setAttachments(data as any[]))
+      fetchTaskComments(task.id).then(data => setComments(data as any[]))
+    } else {
+      setAttachments([])
+      setComments([])
+    }
+
     return () => { document.body.style.overflow = '' }
-  }, [task?.id, task])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task?.id])
 
   useEffect(() => {
     if (!task) return
@@ -35,6 +72,30 @@ export function AdminTaskReviewPanel({ task, onClose, onReview }: AdminTaskRevie
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [task, onClose])
+
+  const handlePostComment = async () => {
+    if (!task || !commentInput.trim() || postingComment) return
+    setPostingComment(true)
+    try {
+      const newComment = await postTaskComment(task.id, commentInput.trim())
+      if (newComment) {
+        setComments(prev => [...prev, newComment as any])
+        setCommentInput('')
+        setTimeout(() => commentEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
+      }
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setPostingComment(false)
+    }
+  }
+
+  const handleKeyDownComment = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault()
+      handlePostComment()
+    }
+  }
 
   if (!task) return null
 
@@ -56,6 +117,7 @@ export function AdminTaskReviewPanel({ task, onClose, onReview }: AdminTaskRevie
         aria-label="Close review panel"
       />
       <aside className="relative w-full max-w-xl h-full bg-white dark:bg-[#0f1419] border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col">
+        {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-slate-100 dark:border-slate-800">
           <div className="min-w-0">
             <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase mb-1">{task.project}</p>
@@ -82,6 +144,7 @@ export function AdminTaskReviewPanel({ task, onClose, onReview }: AdminTaskRevie
           </button>
         </div>
 
+        {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
           {task.assignee && (
             <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800">
@@ -102,6 +165,7 @@ export function AdminTaskReviewPanel({ task, onClose, onReview }: AdminTaskRevie
             </div>
           )}
 
+          {/* Submission */}
           {!submission ? (
             <div className="p-8 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
               <FileText className="w-8 h-8 text-slate-300 mx-auto mb-2" />
@@ -119,25 +183,35 @@ export function AdminTaskReviewPanel({ task, onClose, onReview }: AdminTaskRevie
                 </div>
               </div>
 
-              {submission.files.length > 0 && (
+              {attachments.length > 0 && (
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <File className="w-4 h-4 text-teal-500" />
                     <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Attached files</p>
                   </div>
                   <div className="space-y-2">
-                    {submission.files.map((file, i) => (
+                    {attachments.map((file, i) => (
                       <div
-                        key={`${file.name}-${i}`}
+                        key={`${file.id || file.file_name}-${i}`}
                         className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/30"
                       >
                         <div className="w-9 h-9 rounded-lg bg-teal-50 dark:bg-teal-900/20 flex items-center justify-center">
                           <File className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{file.name}</p>
-                          <p className="text-xs text-slate-400">{formatFileSize(file.size)}</p>
+                          <p className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{file.file_name}</p>
+                          <p className="text-xs text-slate-400">{formatFileSize(file.file_size)}</p>
                         </div>
+                        {file.file_url && (
+                          <button
+                            type="button"
+                            onClick={() => triggerDownload(file.file_url, file.file_name)}
+                            className="p-2 text-slate-400 hover:text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-900/20 rounded-lg transition-colors"
+                            title="Download file"
+                          >
+                            <Download className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -148,7 +222,7 @@ export function AdminTaskReviewPanel({ task, onClose, onReview }: AdminTaskRevie
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <MessageSquare className="w-4 h-4 text-amber-500" />
-                    <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Trainee comment</p>
+                    <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Trainee note</p>
                   </div>
                   <div className="p-4 rounded-xl bg-amber-50/50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/30 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                     {submission.comment}
@@ -161,8 +235,65 @@ export function AdminTaskReviewPanel({ task, onClose, onReview }: AdminTaskRevie
               </p>
             </>
           )}
+
+          {/* Comments Section — accessible to all reviewer roles */}
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-slate-400" />
+              <h3 className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+                Comments ({comments.length})
+              </h3>
+            </div>
+
+            <div className="space-y-3">
+              {comments.length === 0 ? (
+                <p className="text-sm text-slate-400 italic">No comments yet. Leave feedback for the trainee...</p>
+              ) : (
+                comments.map((c) => (
+                  <div key={c.id} className="flex gap-3">
+                    <div className="w-8 h-8 rounded-full bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center text-violet-700 shrink-0 text-xs font-bold">
+                      {c.profiles?.full_name?.[0] || 'U'}
+                    </div>
+                    <div className="flex-1 bg-slate-50 dark:bg-slate-900/40 p-3 rounded-2xl rounded-tl-none border border-slate-100 dark:border-slate-800">
+                      <div className="flex items-baseline justify-between mb-1">
+                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{c.profiles?.full_name || 'User'}</span>
+                        <span className="text-[10px] text-slate-400">
+                          {new Date(c.created_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-wrap">{c.body}</p>
+                    </div>
+                  </div>
+                ))
+              )}
+              <div ref={commentEndRef} />
+            </div>
+
+            {/* Comment input — shown to all roles viewing the panel */}
+            <div className="flex gap-2 items-end">
+              <div className="flex-1 min-w-0">
+                <textarea
+                  value={commentInput}
+                  onChange={e => setCommentInput(e.target.value)}
+                  onKeyDown={handleKeyDownComment}
+                  rows={2}
+                  placeholder={`Reply as ${profile?.full_name ?? 'you'}… (Ctrl+Enter to send)`}
+                  className="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-400/40 resize-none"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={!commentInput.trim() || postingComment}
+                onClick={handlePostComment}
+                className="p-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white rounded-xl transition-colors"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
 
+        {/* Footer: Review Decision */}
         {canReview && (
           <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/40 space-y-3">
             <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">Review decision</p>

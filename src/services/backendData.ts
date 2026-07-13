@@ -511,12 +511,13 @@ export async function loadBackendNotifications(): Promise<{ notifications: AppNo
 
   const inbox: InboxMessage[] = notifications
     .filter((item) => item.type === 'inbox')
-    .map((item, index) => ({
-      id: index + 1,
+    .map((item) => ({
+      id: item.id,
       subject: item.title,
       body: item.body,
       time: item.time,
       unread: !item.read,
+      link: item.link,
     }))
 
   return { notifications, inbox }

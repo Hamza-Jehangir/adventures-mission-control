@@ -1,12 +1,7 @@
 import {
   createContext, useContext, useState, useCallback, useRef, useMemo, useEffect, type ReactNode,
 } from 'react'
-import {
-  meetings as seedMeetings,
-  type InboxMessage,
-  type AppNotification,
-  type AdminMeeting,
-} from '../data/mockData'
+import type { InboxMessage, AppNotification, AdminMeeting } from '../data/mockData'
 import type { InternRecord } from '../data/interns'
 
 import { isTaskUnread, type TaskItem, type TaskStatus, type TaskSubmission } from '../data/projects'
@@ -205,7 +200,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [confettiActive, setConfettiActive] = useState(false)
   const celebrationTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const confettiTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const meetingIdRef = useRef(Math.max(0, ...seedMeetings.map((m) => m.id)) + 1)
+  const meetingIdRef = useRef(1)
 
   // Derive actor identity from authenticated user for ledger entries
   const { adminProfile, roles, user } = useAuth()

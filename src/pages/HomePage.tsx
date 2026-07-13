@@ -3,15 +3,13 @@ import {
   Sparkles, CheckCircle2, GraduationCap, ClipboardList,
   TrendingUp, Calendar, ArrowRight, Video, Inbox,
 } from 'lucide-react'
-import { upcomingMeetings } from '../data/mockData'
 import { getOrgByName, canSubmitTask, taskStatusLabel, isTaskUnread } from '../data/projects'
 import { useAppData } from '../context/AppDataContext'
 import { useAuth } from '../context/AuthContext'
-import { formatTodayLong } from '../utils/dates'
+import { formatTodayLong, getAttendanceDateRange } from '../utils/dates'
 import { MetricTile } from '../components/ui/MetricTile'
 import { DashboardCard, CardHeader } from '../components/ui/DashboardCard'
 import { ProgressRing } from '../components/ui/ProgressRing'
-import { getAttendanceDateRange } from '../utils/dates'
 import { MoodEmoji } from '../components/MoodEmoji'
 import {
   buildAttendanceSparkline,
@@ -30,12 +28,11 @@ function getGreeting() {
 }
 
 export function HomePage() {
-  const { attendance, checkIn, metrics, tasks, markTaskRead } = useAppData()
+  const { attendance, checkIn, metrics, tasks, markTaskRead, adminMeetings } = useAppData()
   const { adminProfile, roles, profile } = useAuth()
   const dateRange = getAttendanceDateRange(30)
   const rate = attendanceRate(attendance)
 
-  // Derive name and role label from the live auth context
   const firstName = adminProfile?.name.split(' ')[0]
     ?? profile?.full_name?.split(' ')[0]
     ?? 'Trainee'
@@ -48,6 +45,9 @@ export function HomePage() {
   const attendanceSpark = buildAttendanceSparkline(attendance)
   const performanceSpark = buildPerformanceSparkline(metrics.performanceScore)
   const trainingSpark = buildTrainingSparkline(metrics.trainingCompleted, metrics.trainingTotal)
+  const upcomingMeetings = adminMeetings
+    .filter((meeting) => meeting.when === 'upcoming')
+    .slice(0, 3)
 
   return (
     <div className="space-y-6">
@@ -65,7 +65,7 @@ export function HomePage() {
               <MoodEmoji />
             </h1>
             <p className="text-slate-500 dark:text-slate-400 mt-2">
-              {formatTodayLong()} · Here&apos;s your mission overview.
+              {formatTodayLong()} - Here&apos;s your mission overview.
             </p>
           </div>
           <div className="flex gap-3">
@@ -194,7 +194,7 @@ export function HomePage() {
                 return (
                   <div
                     key={dateKey}
-                    title={`${label}${isChecked ? ` · ${recorded ?? attendance.checkInTime}` : ''}`}
+                    title={`${label}${isChecked ? ` - ${recorded ?? attendance.checkInTime}` : ''}`}
                     className={`heatmap-cell text-[9px] font-medium ${
                       isFuture
                         ? 'heatmap-future'
@@ -226,12 +226,12 @@ export function HomePage() {
         <DashboardCard accent="violet">
           <CardHeader
             title="Your tasks"
-            subtitle={`${tasks.length} assigned · ${metrics.unreadTasks} unread`}
-            action={
+            subtitle={`${tasks.length} assigned - ${metrics.unreadTasks} unread`}
+            action={(
               <Link to="/dashboard/tasks" className="text-xs font-medium text-teal-600 hover:text-teal-700 flex items-center gap-0.5">
                 All tasks <ArrowRight className="w-3 h-3" />
               </Link>
-            }
+            )}
           />
           {tasks.length === 0 ? (
             <div className="flex flex-col items-center py-10 text-center">
@@ -277,8 +277,8 @@ export function HomePage() {
                         <span className="text-xs font-medium" style={{ color: org?.color ?? '#64748b' }}>
                           {task.project}
                         </span>
-                        {task.due && <span className="text-xs text-slate-400">· Due {task.due}</span>}
-                        <span className="text-xs text-slate-400 capitalize">· {task.priority}</span>
+                        {task.due && <span className="text-xs text-slate-400">- Due {task.due}</span>}
+                        <span className="text-xs text-slate-400 capitalize">- {task.priority}</span>
                       </div>
                     </div>
                     {canSubmit && (
@@ -300,33 +300,50 @@ export function HomePage() {
 
         <DashboardCard accent="teal">
           <CardHeader
-            title="Up next · Meetings"
-            action={
+            title="Up next - Meetings"
+            action={(
               <Link to="/dashboard/meetings" className="text-xs font-medium text-teal-600 hover:text-teal-700 flex items-center gap-0.5">
                 All <ArrowRight className="w-3 h-3" />
               </Link>
-            }
+            )}
           />
-          <div className="space-y-1">
-            {upcomingMeetings.map((m, i) => (
-              <div
-                key={m.id}
-                className="flex items-center gap-3 py-3 px-3 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-colors"
-              >
-                <div className="w-8 h-8 rounded-lg bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center text-xs font-bold text-teal-700 dark:text-teal-400 shrink-0">
-                  {i + 1}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">{m.title}</div>
-                  <div className="text-xs text-slate-400">{m.date} · {m.time.split(' – ')[0]}</div>
-                </div>
-                <button type="button" className="flex items-center gap-1 text-xs font-semibold text-teal-600 hover:text-teal-700 shrink-0 px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-900/20">
-                  <Video className="w-3.5 h-3.5" />
-                  Join
-                </button>
+          {upcomingMeetings.length === 0 ? (
+            <div className="flex flex-col items-center py-10 text-center">
+              <div className="w-14 h-14 rounded-2xl bg-teal-50 dark:bg-teal-900/20 flex items-center justify-center mb-3">
+                <Calendar className="w-7 h-7 text-teal-500" />
               </div>
-            ))}
-          </div>
+              <p className="font-display font-semibold text-slate-700 dark:text-slate-300">No upcoming meetings</p>
+              <p className="text-xs text-slate-400 mt-1">New meetings will appear here once scheduled.</p>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {upcomingMeetings.map((meeting, index) => (
+                <div
+                  key={meeting.id}
+                  className="flex items-center gap-3 py-3 px-3 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-colors"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center text-xs font-bold text-teal-700 dark:text-teal-400 shrink-0">
+                    {index + 1}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">{meeting.title}</div>
+                    <div className="text-xs text-slate-400">{meeting.date} - {meeting.time}</div>
+                  </div>
+                  {meeting.meetLink ? (
+                    <a
+                      href={meeting.meetLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-1 text-xs font-semibold text-teal-600 hover:text-teal-700 shrink-0 px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-900/20"
+                    >
+                      <Video className="w-3.5 h-3.5" />
+                      Join
+                    </a>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
         </DashboardCard>
       </div>
     </div>

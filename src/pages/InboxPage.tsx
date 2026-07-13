@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { CheckCheck } from 'lucide-react'
 import { PageHeader } from '../components/TopBar'
 import { useAppData } from '../context/AppDataContext'
@@ -10,9 +11,9 @@ export function InboxPage() {
   const unreadCount = inbox.filter((m) => m.unread).length
   const filtered = tab === 'unread' ? inbox.filter((m) => m.unread) : inbox
 
-  const markRead = (id: number) => {
+  const markRead = (id: string) => {
     setInbox((prev) => prev.map((m) => (m.id === id ? { ...m, unread: false } : m)))
-    markNotificationRead('inbox-1')
+    markNotificationRead(id)
   }
 
   return (
@@ -72,9 +73,13 @@ export function InboxPage() {
                     <span className="text-xs text-gray-400 shrink-0 ml-4">{msg.time}</span>
                   </div>
                   <div className="flex gap-4 mt-3">
-                    <button type="button" className="text-sm font-medium text-teal-600 hover:text-teal-700">
+                    <Link
+                      to={msg.link}
+                      onClick={() => markRead(msg.id)}
+                      className="text-sm font-medium text-teal-600 hover:text-teal-700"
+                    >
                       Open
-                    </button>
+                    </Link>
                     {msg.unread && (
                       <button
                         type="button"

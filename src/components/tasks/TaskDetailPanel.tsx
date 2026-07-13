@@ -43,6 +43,24 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+async function triggerDownload(url: string, filename: string) {
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`Download failed: ${response.status}`)
+    const blob = await response.blob()
+    const blobUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = blobUrl
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(blobUrl)
+  } catch {
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+}
+
 export function TaskDetailPanel({ task, onClose, onSubmit, onMarkRead }: TaskDetailPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -322,16 +340,14 @@ export function TaskDetailPanel({ task, onClose, onSubmit, onMarkRead }: TaskDet
                       </div>
                       <div className="flex items-center gap-1">
                         {att.file_url && (
-                          <a
-                            href={att.file_url}
-                            download={att.file_name}
-                            target="_blank"
-                            rel="noreferrer"
+                          <button
+                            type="button"
+                            onClick={() => triggerDownload(att.file_url, att.file_name)}
                             className="p-1.5 text-slate-400 hover:text-teal-600 rounded-lg transition-colors"
                             title="Download file"
                           >
                             <Download className="w-4 h-4" />
-                          </a>
+                          </button>
                         )}
                         <button
                           type="button"

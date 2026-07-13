@@ -704,7 +704,10 @@ export async function fetchTaskAttachments(taskId: string) {
     console.warn('Task attachments load failed:', error.message)
     return []
   }
-  return data
+  return (data ?? []).map((attachment) => ({
+    ...attachment,
+    file_url: resolveTaskAttachmentUrl(attachment.file_url),
+  }))
 }
 
 export async function uploadTaskAttachment(taskId: string, file: File) {
@@ -714,23 +717,22 @@ export async function uploadTaskAttachment(taskId: string, file: File) {
 
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
   const storagePath = `${taskId}/${Date.now()}-${safeName}`
-  let fileUrl = `storage://task-attachments/${storagePath}`
+  let fileUrl = ''
 
   try {
     const { error: uploadError } = await supabase.storage
       .from('task-attachments')
       .upload(storagePath, file, { upsert: false })
 
-    if (!uploadError) {
-      const { data: publicUrl } = supabase.storage
-        .from('task-attachments')
-        .getPublicUrl(storagePath)
-      fileUrl = publicUrl.publicUrl
-    } else {
-      console.warn('Task attachment storage upload skipped:', uploadError.message)
-    }
+    if (uploadError) throw new Error(uploadError.message)
+
+    const { data: publicUrl } = supabase.storage
+      .from('task-attachments')
+      .getPublicUrl(storagePath)
+    fileUrl = publicUrl.publicUrl
   } catch (error) {
-    console.warn('Task attachment storage upload unavailable:', error)
+    console.warn('Task attachment storage upload failed:', error)
+    throw error
   }
 
   const { data, error } = await supabase
@@ -750,6 +752,19 @@ export async function uploadTaskAttachment(taskId: string, file: File) {
 
   if (error) throw new Error(error.message)
   return data
+}
+
+function resolveTaskAttachmentUrl(fileUrl: string | null) {
+  if (!fileUrl) return ''
+  const storagePrefix = 'storage://task-attachments/'
+  if (!fileUrl.startsWith(storagePrefix) || !supabase) return fileUrl
+
+  const storagePath = fileUrl.slice(storagePrefix.length)
+  const { data } = supabase.storage
+    .from('task-attachments')
+    .getPublicUrl(storagePath)
+
+  return data.publicUrl
 }
 
 export async function deleteTaskAttachment(attachmentId: string): Promise<void> {
@@ -1227,4 +1242,3 @@ export async function deleteBackendVenture(id: string): Promise<void> {
   const { error } = await supabase.from('ventures').delete().eq('id', id)
   if (error) console.warn('Supabase venture delete failed:', error.message)
 }
-

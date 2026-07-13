@@ -340,9 +340,9 @@ export function AdminTasksPage() {
                 onChange={e => setCreatePriority(e.target.value as 'low' | 'medium' | 'high')}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-lg text-sm"
               >
-                <option value="low">🟢 Low</option>
-                <option value="medium">🔵 Medium</option>
-                <option value="high">🔴 High</option>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
               </select>
             </div>
             <div className="md:col-span-2">

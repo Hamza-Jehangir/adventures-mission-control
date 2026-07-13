@@ -1,9 +1,8 @@
 import { useState, useMemo } from 'react'
-import { Plus, Sparkles, Rocket, Flag, Target, User, Calendar, CheckCircle2, ChevronRight, PlayCircle, PauseCircle, Trash2, X } from 'lucide-react'
+import { Plus, Sparkles, Rocket, Flag, Target, User, PlayCircle, PauseCircle, Trash2, X } from 'lucide-react'
 import { PageHeader } from '../components/TopBar'
 import { useAppData } from '../context/AppDataContext'
 import { useAuth } from '../context/AuthContext'
-import type { Venture } from '../services/backendData'
 
 const filters = ['All', 'Mine', 'Active', 'Shipped', 'Paused'] as const
 type FilterType = typeof filters[number]

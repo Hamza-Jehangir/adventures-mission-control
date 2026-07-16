@@ -50,14 +50,20 @@ import {
   loadBackendProjects,
   loadBackendTasks,
   loadBackendTrainingNotes,
+  loadBackendTrainingCompletion,
+  toggleBackendTrainingModuleComplete,
+  loadBackendDailyProgress,
+  upsertBackendDailyProgress,
   markAllBackendNotificationsRead,
   markBackendTaskRead,
   markBackendNotificationRead,
   publishBackendTrainingNote,
   reviewBackendTask,
+  updateBackendTaskPriority,
   submitBackendTask,
   toggleBackendAttendance,
   updateBackendPersonRole,
+  updateBackendPersonDepartment,
   loadBackendVentures,
   createBackendVenture,
   updateBackendVentureStatus,
@@ -98,6 +104,7 @@ interface AppDataContextValue {
   submitTask: (id: string, submission: Omit<TaskSubmission, 'submittedAt'>) => void
   createAdminTask: (title: string, description: string, assigneeName: string, projectId?: string, priority?: 'low' | 'medium' | 'high') => Promise<void>
   updateTaskStatus: (id: string, status: TaskStatus) => void
+  updateTaskPriority: (id: string, priority: TaskItem['priority']) => void
   reviewTaskStatus: (id: string, status: 'needs_revision' | 'approved') => void
   markTaskRead: (id: string) => void
   celebrating: boolean
@@ -120,6 +127,8 @@ interface AppDataContextValue {
   deleteAdminProject: (id: string) => void
   adminTrainingNotes: AdminTrainingNote[]
   publishTrainingNote: (field: string, content: string) => void
+  trainingCompletedModuleIds: string[]
+  completeTrainingModule: (moduleId: string, completed: boolean) => void
   adminCertificates: AdminCertificate[]
   issueCertificate: (internId: string, internName: string, description: string) => AdminCertificate
   knowledgeCategories: KnowledgeCategory[]
@@ -189,6 +198,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // Supabase-owned state — start empty, hydrated from backend (not from localStorage)
   const [adminProjects, setAdminProjects] = useState<AdminProject[]>([])
   const [adminTrainingNotes, setAdminTrainingNotes] = useState<AdminTrainingNote[]>([])
+  const [trainingCompletedModuleIds, setTrainingCompletedModuleIds] = useState<string[]>([])
   const [adminCertificates, setAdminCertificates] = useState<AdminCertificate[]>([])
   const [knowledgeCategories, setKnowledgeCategories] = useState<KnowledgeCategory[]>([])
   const [peopleRegistry, setPeopleRegistry] = useState<PersonEntry[]>([])
@@ -228,6 +238,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           remotePeopleRegistry,
           remoteNotifications,
           remoteVentures,
+          remoteTrainingCompletion,
         ] = await Promise.all([
           loadBackendProjects(),
           loadBackendTrainingNotes(),
@@ -240,6 +251,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           loadBackendPeopleRegistry(),
           loadBackendNotifications(),
           loadBackendVentures(),
+          loadBackendTrainingCompletion(),
         ])
 
         if (cancelled) return
@@ -266,6 +278,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         if (remoteNotifications.inbox.length > 0) setInbox(remoteNotifications.inbox)
       }
       if (remoteAdminTrainingNotes) setAdminTrainingNotes(remoteAdminTrainingNotes)
+      if (remoteTrainingCompletion) setTrainingCompletedModuleIds(remoteTrainingCompletion)
       if (remoteAdminCertificates) setAdminCertificates(remoteAdminCertificates)
       // Fall back to hardcoded defaults if Supabase has no kb_articles rows yet
       setKnowledgeCategories(
@@ -275,6 +288,17 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       )
       if (remoteActivityLedger) setActivityLedger(remoteActivityLedger)
       if (remoteVentures) setVentures(remoteVentures)
+
+      const todayKey = toDateKey(new Date())
+      const remoteDaily = await loadBackendDailyProgress(todayKey)
+      if (remoteDaily && remoteDaily.dateKey === todayKey) {
+        setDailyProgress(remoteDaily)
+      } else if (user?.id) {
+        const local = loadDailyProgress()
+        if (local.dateKey === todayKey && (local.checkedIn || local.taskSubmitted)) {
+          void upsertBackendDailyProgress(local)
+        }
+      }
       } catch (err) {
         console.error('Failed to hydrate AppDataContext from Supabase:', err)
       }
@@ -305,6 +329,15 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           } else if (table === 'training_modules') {
             void loadBackendTrainingNotes().then((data) => {
               if (data) setAdminTrainingNotes(data)
+            })
+          } else if (table === 'training_attendance') {
+            void loadBackendTrainingCompletion().then((data) => {
+              if (data) setTrainingCompletedModuleIds(data)
+            })
+          } else if (table === 'daily_progress') {
+            const todayKey = toDateKey(new Date())
+            void loadBackendDailyProgress(todayKey).then((data) => {
+              if (data && data.dateKey === todayKey) setDailyProgress(data)
             })
           } else if (table === 'certificates') {
             void loadBackendCertificates().then((data) => {
@@ -375,6 +408,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   })
   useDebouncedSave(dailyProgress, (v) => {
     saveDailyProgress(v)
+    void upsertBackendDailyProgress(v)
   })
   useDebouncedSave(adminAttendanceByEmail, (v) => {
     saveAllAdminAttendance(v)
@@ -394,14 +428,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const tasksCompleted = useMemo(() => tasks.filter((t) => t.status === 'approved').length, [tasks])
   const dailyGoalComplete = dailyProgress.checkedIn && dailyProgress.taskSubmitted
 
+  const trainingTotal = adminTrainingNotes.length
+  const trainingCompleted = trainingCompletedModuleIds.filter((id) =>
+    adminTrainingNotes.some((note) => note.id === id),
+  ).length
+
   const metrics: MetricsState = useMemo(() => ({
     performanceScore: 0,
     openTasks: unreadTasks,
     unreadTasks,
-    trainingCompleted: 0,
-    trainingTotal: 0,
+    trainingCompleted,
+    trainingTotal,
     tasksCompleted,
-  }), [unreadTasks, tasksCompleted])
+  }), [unreadTasks, tasksCompleted, trainingCompleted, trainingTotal])
 
   const triggerCelebration = useCallback(() => {
     if (celebrationTimer.current) clearTimeout(celebrationTimer.current)
@@ -619,6 +658,39 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     void updateTaskStatus(id, status)
   }, [updateTaskStatus])
 
+  const updateTaskPriority = useCallback(async (id: string, priority: TaskItem['priority']) => {
+    let taskTitle = ''
+    let previousPriority: TaskItem['priority'] | null = null
+
+    const captureUpdater = (t: TaskItem) => {
+      if (t.id !== id) return t
+      taskTitle = t.title
+      previousPriority = t.priority
+      return { ...t, priority }
+    }
+
+    setTasks((prev) => prev.map(captureUpdater))
+    setAdminAllTasks((prev) => prev.map(captureUpdater))
+
+    const ok = await updateBackendTaskPriority(id, priority)
+    if (!ok) {
+      const revert = (t: TaskItem) =>
+        t.id === id && previousPriority !== null ? { ...t, priority: previousPriority } : t
+      setTasks((prev) => prev.map(revert))
+      setAdminAllTasks((prev) => prev.map(revert))
+      window.alert('Priority update failed — reverted.')
+      return
+    }
+
+    appendLedger({
+      actor: currentActorName,
+      actorRole: currentActorRole,
+      action: `Updated priority to ${priority}`,
+      category: 'task',
+      detail: taskTitle || id,
+    })
+  }, [appendLedger, currentActorName, currentActorRole])
+
   const createAdminTask = useCallback(async (
     title: string,
     description: string,
@@ -774,6 +846,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       }
       return updatePersonDepartment(prev, personId, department)
     })
+    void updateBackendPersonDepartment(personId, department)
   }, [appendLedger, currentActorName, currentActorRole])
 
   const setOwnAdminRole = useCallback((email: string, role: AppRole) => {
@@ -830,6 +903,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       detail: `${field}: ${content.slice(0, 80)}${content.length > 80 ? '…' : ''}`,
     })
   }, [appendLedger, currentActorName, currentActorRole])
+
+  const completeTrainingModule = useCallback((moduleId: string, completed: boolean) => {
+    setTrainingCompletedModuleIds((prev) => {
+      if (completed) return prev.includes(moduleId) ? prev : [...prev, moduleId]
+      return prev.filter((id) => id !== moduleId)
+    })
+    void toggleBackendTrainingModuleComplete(moduleId, completed)
+  }, [])
 
   const issueCertificate = useCallback((internId: string, internName: string, description: string) => {
     const cert: AdminCertificate = {
@@ -964,6 +1045,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       submitTask,
       createAdminTask,
       updateTaskStatus,
+      updateTaskPriority,
       reviewTaskStatus,
       markTaskRead,
       celebrating,
@@ -986,6 +1068,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       deleteAdminProject,
       adminTrainingNotes,
       publishTrainingNote,
+      trainingCompletedModuleIds,
+      completeTrainingModule,
       adminCertificates,
       issueCertificate,
       knowledgeCategories,
@@ -1006,11 +1090,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [
       attendance, checkIn, inbox, notifications, unreadNotificationCount, unreadInboxCount,
       metrics, tasks, submitTask, createAdminTask,
-      updateTaskStatus, reviewTaskStatus, markTaskRead, celebrating, confettiActive, dailyGoalComplete,
+      updateTaskStatus, updateTaskPriority, reviewTaskStatus, markTaskRead, celebrating, confettiActive, dailyGoalComplete,
       markNotificationRead, markAllNotificationsRead, internRoster, toggleInternAttendance,
       setInternAttendanceForDate, noCheckInsCount, checkedInInternCount, adminAllTasks, adminMeetings,
       createAdminMeeting, adminAttendanceByEmail, adminCheckIn, adminProjects, createAdminProject,
-      deleteAdminProject, adminTrainingNotes, publishTrainingNote, adminCertificates, issueCertificate,
+      deleteAdminProject, adminTrainingNotes, publishTrainingNote, trainingCompletedModuleIds, completeTrainingModule,
+      adminCertificates, issueCertificate,
       knowledgeCategories, addKnowledgeLink, deleteKnowledgeLink, peopleRegistry, setPersonRole, setPersonDepartment,
       setOwnAdminRole, activityLedger, ventures, createVenture, updateVentureStatus,
       updateVentureKpi, toggleVentureMilestone, deleteVenture,

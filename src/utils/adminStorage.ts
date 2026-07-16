@@ -1,6 +1,8 @@
 import type { AttendanceState } from './storage'
 import { toDateKey } from './dates'
 
+/** Admin self check-in only — intentionally local (not synced to Supabase). */
+
 const ADMIN_ATTENDANCE_KEY = 'av-admin-attendance-v1'
 
 function emptyAttendance(): AttendanceState {

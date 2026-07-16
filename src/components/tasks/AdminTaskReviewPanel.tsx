@@ -6,6 +6,7 @@ import type { TaskItem } from '../../data/projects'
 import { taskStatusLabel, getOrgByName } from '../../data/projects'
 import { fetchTaskAttachments, fetchTaskComments, postTaskComment } from '../../services/backendData'
 import { useAuth } from '../../context/AuthContext'
+import { useAppData } from '../../context/AppDataContext'
 
 interface AdminTaskReviewPanelProps {
   task: TaskItem | null
@@ -38,7 +39,9 @@ async function triggerDownload(url: string, filename: string) {
 }
 
 export function AdminTaskReviewPanel({ task, onClose, onReview }: AdminTaskReviewPanelProps) {
-  const { profile } = useAuth()
+  const { profile, roles } = useAuth()
+  const { updateTaskPriority } = useAppData()
+  const canEditPriority = roles.includes('super_admin') || roles.includes('admin')
   const [decision, setDecision] = useState<'needs_revision' | 'approved'>('approved')
   const [attachments, setAttachments] = useState<any[]>([])
   const [comments, setComments] = useState<any[]>([])
@@ -135,7 +138,20 @@ export function AdminTaskReviewPanel({ task, onClose, onReview }: AdminTaskRevie
                 </span>
               )}
               <span className="inline-flex items-center gap-1 text-xs text-slate-500 capitalize">
-                <Flag className="w-3.5 h-3.5" /> {task.priority}
+                <Flag className="w-3.5 h-3.5" />
+                {canEditPriority ? (
+                  <select
+                    value={task.priority}
+                    onChange={(e) => updateTaskPriority(task.id, e.target.value as TaskItem['priority'])}
+                    className="bg-transparent border-0 p-0 text-xs capitalize cursor-pointer focus:outline-none focus:ring-0"
+                  >
+                    <option value="low">low</option>
+                    <option value="medium">medium</option>
+                    <option value="high">high</option>
+                  </select>
+                ) : (
+                  task.priority
+                )}
               </span>
             </div>
           </div>

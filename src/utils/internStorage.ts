@@ -1,6 +1,11 @@
 import { createDefaultInternRoster, type InternRecord } from '../data/interns'
 import { toDateKey } from './dates'
 
+/**
+ * Legacy localStorage roster helpers — unused for hydration (Supabase owns roster data).
+ * `countPresentToday` / `isInternPresentToday` remain active for attendance metrics.
+ */
+
 const ROSTER_KEY = 'av-intern-roster-v1'
 
 export function loadInternRoster(): InternRecord[] {

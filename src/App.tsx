@@ -10,6 +10,7 @@ import { AdminDashboardLayout } from './components/AdminDashboardLayout'
 import { LandingPage } from './pages/LandingPage'
 import { SignInPage } from './pages/SignInPage'
 import { ApprovalPage } from './pages/ApprovalPage'
+import { VerifyCertificatePage } from './pages/VerifyCertificatePage'
 
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })))
 const InboxPage = lazy(() => import('./pages/InboxPage').then((m) => ({ default: m.InboxPage })))
@@ -53,6 +54,7 @@ export default function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/sign-in" element={<SignInPage />} />
           <Route path="/approval" element={<ApprovalPage />} />
+          <Route path="/verify" element={<VerifyCertificatePage />} />
           <Route
             path="/dashboard"
             element={

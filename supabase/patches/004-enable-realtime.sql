@@ -15,5 +15,9 @@ begin;
     public.tasks,
     public.task_submissions,
     public.activity_ledger,
-    public.notifications;
+    public.notifications,
+    public.daily_progress,
+    public.training_attendance,
+    public.ventures,
+    public.venture_milestones;
 commit;

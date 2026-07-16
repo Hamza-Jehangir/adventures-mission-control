@@ -71,10 +71,11 @@ export function TaskDetailPanel({ task, onClose, onSubmit, onMarkRead }: TaskDet
   const [submitError, setSubmitError] = useState('')
   
   const { roles } = useAuth()
-  const { updateTaskStatus } = useAppData()
+  const { updateTaskStatus, updateTaskPriority } = useAppData()
   
   const isManagementTrainee = roles.includes('management_trainee')
   const isReviewer = roles.includes('super_admin') || roles.includes('admin') || roles.includes('team_member')
+  const canEditPriority = roles.includes('super_admin') || roles.includes('admin')
 
   useEffect(() => {
     if (!task) return
@@ -217,10 +218,22 @@ export function TaskDetailPanel({ task, onClose, onSubmit, onMarkRead }: TaskDet
                 {task.title}
               </h2>
               <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold capitalize ${pStyle.bg} ${pStyle.text}`}>
-                  <Flag className="w-3.5 h-3.5" />
-                  {task.priority} Priority
-                </span>
+                {canEditPriority ? (
+                  <select
+                    value={task.priority}
+                    onChange={(e) => updateTaskPriority(task.id, e.target.value as TaskItem['priority'])}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold capitalize border-0 cursor-pointer ${pStyle.bg} ${pStyle.text}`}
+                  >
+                    <option value="low">Low Priority</option>
+                    <option value="medium">Medium Priority</option>
+                    <option value="high">High Priority</option>
+                  </select>
+                ) : (
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold capitalize ${pStyle.bg} ${pStyle.text}`}>
+                    <Flag className="w-3.5 h-3.5" />
+                    {task.priority} Priority
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">
                   <User className="w-3.5 h-3.5" />
                   @ {task.assignee}

@@ -155,13 +155,18 @@ export function HomePage() {
                 )}
               </div>
             </Link>
-            <div className="rounded-xl p-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800">
+            <Link
+              to="/dashboard/training"
+              className="rounded-xl p-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800 hover:border-teal-200 dark:hover:border-teal-800 transition-colors"
+            >
               <div className="text-[10px] font-bold tracking-widest text-slate-400 uppercase mb-2">Training</div>
               <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
                 <GraduationCap className="w-4 h-4" />
-                No module scheduled
+                {metrics.trainingTotal === 0
+                  ? 'No modules yet'
+                  : `${metrics.trainingCompleted}/${metrics.trainingTotal} completed`}
               </div>
-            </div>
+            </Link>
             <div className="rounded-xl p-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800">
               <div className="text-[10px] font-bold tracking-widest text-slate-400 uppercase mb-2">Tasks</div>
               <div className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-200">

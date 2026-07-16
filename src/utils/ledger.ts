@@ -1,3 +1,7 @@
+/**
+ * Activity ledger types + optimistic ID factory.
+ * `loadLedger` / `saveLedger` are legacy localStorage helpers — AppDataContext uses Supabase `activity_ledger`.
+ */
 export interface LedgerEntry {
   id: string
   timestamp: string

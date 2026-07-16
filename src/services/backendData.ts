@@ -9,6 +9,7 @@ import type { LedgerEntry } from '../utils/ledger'
 import type { TaskItem, TaskStatus, TaskSubmission } from '../data/projects'
 import type { AppNotification, InboxMessage } from '../data/mockData'
 import type { AppRole, InternDepartment, PersonEntry } from '../data/roles'
+import type { DailyProgress } from '../utils/storage'
 
 const ROLE_LABELS: Record<string, AppRole> = {
   super_admin: 'Super Admin',
@@ -96,6 +97,56 @@ export async function toggleBackendAttendance(internId: string, dateKey: string,
     }, { onConflict: 'intern_id,date_key' })
 
   if (error) console.warn('Supabase attendance save failed:', error.message)
+}
+
+export async function loadBackendDailyProgress(dateKey: string): Promise<DailyProgress | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return null
+
+  const { data, error } = await supabase
+    .from('daily_progress')
+    .select('date_key, checked_in, task_submitted, confetti_shown')
+    .eq('user_id', user.id)
+    .eq('date_key', dateKey)
+    .maybeSingle()
+
+  if (error) {
+    console.warn('Supabase daily progress load failed:', error.message)
+    return null
+  }
+
+  if (!data) return null
+
+  return {
+    dateKey: data.date_key,
+    checkedIn: data.checked_in,
+    taskSubmitted: data.task_submitted,
+    confettiShown: data.confetti_shown,
+  }
+}
+
+export async function upsertBackendDailyProgress(progress: DailyProgress): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return false
+
+  const { error } = await supabase
+    .from('daily_progress')
+    .upsert({
+      user_id: user.id,
+      date_key: progress.dateKey,
+      checked_in: progress.checkedIn,
+      task_submitted: progress.taskSubmitted,
+      confetti_shown: progress.confettiShown,
+    }, { onConflict: 'user_id,date_key' })
+
+  if (error) {
+    console.warn('Supabase daily progress save failed:', error.message)
+    return false
+  }
+
+  return true
 }
 
 export async function loadBackendProjects(): Promise<AdminProject[] | null> {
@@ -363,6 +414,98 @@ export async function issueBackendCertificate(internId: string, description: str
   if (error) console.warn('Supabase certificate issue failed:', error.message)
 }
 
+export async function loadBackendTrainingCompletion(): Promise<string[] | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const { data, error } = await supabase
+    .from('training_attendance')
+    .select('module_id')
+    .not('completed_at', 'is', null)
+
+  if (error) {
+    console.warn('Supabase training completion load failed:', error.message)
+    return null
+  }
+
+  return (data ?? []).map((row) => row.module_id as string)
+}
+
+export async function toggleBackendTrainingModuleComplete(moduleId: string, completed: boolean): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return false
+
+  const { data: internRow } = await supabase
+    .from('interns')
+    .select('id')
+    .eq('user_id', user.id)
+    .maybeSingle()
+
+  if (!internRow?.id) {
+    console.warn('No intern record linked to current user for training completion')
+    return false
+  }
+
+  if (!completed) {
+    const { error } = await supabase
+      .from('training_attendance')
+      .delete()
+      .eq('module_id', moduleId)
+      .eq('intern_id', internRow.id)
+
+    if (error) {
+      console.warn('Supabase training completion delete failed:', error.message)
+      return false
+    }
+    return true
+  }
+
+  const { error } = await supabase
+    .from('training_attendance')
+    .upsert({
+      module_id: moduleId,
+      intern_id: internRow.id,
+      completed_at: new Date().toISOString(),
+    }, { onConflict: 'module_id,intern_id' })
+
+  if (error) {
+    console.warn('Supabase training completion save failed:', error.message)
+    return false
+  }
+
+  return true
+}
+
+export interface VerifiedCertificate {
+  certificateCode: string
+  description: string
+  internName: string
+  issuedAt: string
+}
+
+export async function verifyBackendCertificate(code: string): Promise<VerifiedCertificate | null> {
+  if (!isSupabaseConfigured || !supabase) return null
+  const trimmed = code.trim()
+  if (!trimmed) return null
+
+  const { data, error } = await supabase.rpc('verify_certificate', { p_code: trimmed })
+
+  if (error) {
+    console.warn('Supabase certificate verification failed:', error.message)
+    return null
+  }
+
+  const row = Array.isArray(data) ? data[0] : data
+  if (!row) return null
+
+  return {
+    certificateCode: row.certificate_code,
+    description: row.description,
+    internName: row.intern_name,
+    issuedAt: row.issued_at,
+  }
+}
+
 export async function loadBackendLedger(): Promise<LedgerEntry[] | null> {
   if (!isSupabaseConfigured || !supabase) return null
   const { data, error } = await supabase
@@ -471,6 +614,60 @@ export async function updateBackendPersonRole(personId: string, role: AppRole) {
 
   const { error } = await supabase.from('user_roles').insert({ user_id: personId, role: roleValue })
   if (error) console.warn('Supabase role update failed:', error.message)
+}
+
+export async function updateBackendPersonDepartment(
+  personId: string,
+  department: InternDepartment | null,
+): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false
+
+  let trackId: string | null = null
+  if (department) {
+    const { data: track, error: trackError } = await supabase
+      .from('tracks')
+      .select('id')
+      .eq('name', department)
+      .maybeSingle()
+
+    if (trackError) {
+      console.warn('Supabase track lookup failed:', trackError.message)
+      return false
+    }
+
+    if (!track?.id) {
+      console.warn(`No track found for department "${department}"`)
+      return false
+    }
+
+    trackId = track.id
+  }
+
+  const { data: byUser, error: userError } = await supabase
+    .from('interns')
+    .update({ track_id: trackId })
+    .eq('user_id', personId)
+    .select('id')
+
+  if (userError) {
+    console.warn('Supabase department update (by user) failed:', userError.message)
+    return false
+  }
+
+  if ((byUser ?? []).length > 0) return true
+
+  const { data: byId, error: idError } = await supabase
+    .from('interns')
+    .update({ track_id: trackId })
+    .eq('id', personId)
+    .select('id')
+
+  if (idError) {
+    console.warn('Supabase department update (by intern id) failed:', idError.message)
+    return false
+  }
+
+  return (byId ?? []).length > 0
 }
 
 export async function loadBackendNotifications(): Promise<{ notifications: AppNotification[]; inbox: InboxMessage[] } | null> {
@@ -999,6 +1196,21 @@ export async function reviewBackendTask(taskId: string, status: TaskStatus) {
   })
 
   if (reviewError) console.warn('Supabase task review insert failed:', reviewError.message)
+}
+
+export async function updateBackendTaskPriority(taskId: string, priority: TaskItem['priority']): Promise<boolean> {
+  if (!isSupabaseConfigured || !supabase) return false
+  const { error } = await supabase
+    .from('tasks')
+    .update({ priority })
+    .eq('id', taskId)
+
+  if (error) {
+    console.warn('Supabase task priority update failed:', error.message)
+    return false
+  }
+
+  return true
 }
 
 // ─── User Approval (profiles table) ──────────────────────────────────────────

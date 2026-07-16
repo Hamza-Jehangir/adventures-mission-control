@@ -3,6 +3,11 @@ import { createDefaultInternRoster } from '../data/interns'
 import type { PersonEntry, AppRole, InternDepartment } from '../data/roles'
 import { defaultRoleForKind } from '../data/roles'
 
+/**
+ * In-memory people registry helpers used by AppDataContext.
+ * `loadPeopleRegistry` / `savePeopleRegistry` are legacy localStorage fallbacks — hydration uses Supabase.
+ */
+
 const PEOPLE_KEY = 'av-people-registry-v1'
 
 export function buildDefaultPeopleRegistry(): PersonEntry[] {

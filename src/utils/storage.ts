@@ -1,5 +1,11 @@
 import { toDateKey, getToday } from './dates'
 
+/**
+ * Trainee-side local persistence.
+ * - `av-attendance-v2`: offline cache for check-in UI (also synced to Supabase `attendance`).
+ * - `av-daily-progress`: offline cache for daily goal state (also synced to Supabase `daily_progress` when configured).
+ */
+
 export interface AttendanceState {
   checkedIn: boolean
   checkInTime: string | null

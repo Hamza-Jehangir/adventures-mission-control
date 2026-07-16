@@ -8,8 +8,10 @@ const filters = ['All', 'Mine', 'Active', 'Shipped', 'Paused'] as const
 type FilterType = typeof filters[number]
 
 export function VenturesPage() {
-  const { ventures, createVenture, updateVentureStatus, updateVentureKpi, toggleVentureMilestone, deleteVenture, peopleRegistry } = useAppData()
-  const { user } = useAuth()
+  const { ventures, createVenture, updateVentureStatus, updateVentureKpi, toggleVentureMilestone, deleteVenture } = useAppData()
+  const { user, isAdmin } = useAuth()
+  
+  const isVentureAdmin = isAdmin
   
   const [filter, setFilter] = useState<FilterType>('All')
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -271,7 +273,7 @@ export function VenturesPage() {
                           type="checkbox"
                           checked={m.done}
                           onChange={(e) => toggleVentureMilestone(m.id, e.target.checked)}
-                          disabled={user?.id !== selectedVenture.ownerId && !peopleRegistry.find(p => p.id === user?.id)?.role.includes('admin')}
+                          disabled={user?.id !== selectedVenture.ownerId && !isVentureAdmin}
                           className="mt-1 w-4 h-4 rounded text-teal-500 focus:ring-teal-500 border-slate-300 bg-slate-50 dark:bg-black disabled:opacity-50 cursor-pointer"
                         />
                         <span className={`text-sm flex-1 pt-0.5 transition-all ${m.done ? 'text-slate-400 line-through' : 'text-slate-700 dark:text-slate-200 group-hover:text-slate-900 dark:group-hover:text-white'}`}>
@@ -285,7 +287,7 @@ export function VenturesPage() {
             </div>
             
             {/* Owner Actions */}
-            {(user?.id === selectedVenture.ownerId || peopleRegistry.find(p => p.id === user?.id)?.role === 'Super Admin') && (
+            {(user?.id === selectedVenture.ownerId || isVentureAdmin) && (
               <div className="p-6 border-t border-slate-100 dark:border-gray-800 bg-slate-50/50 dark:bg-[#161b22] flex flex-wrap gap-3">
                 {selectedVenture.status !== 'shipped' && (
                   <button 
